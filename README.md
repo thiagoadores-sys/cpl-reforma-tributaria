@@ -112,7 +112,7 @@ Siga a skill **deploy-github-vercel-supabase**: repositório no GitHub, projeto 
 ## Pendências do cliente
 
 - [ ] `[INSERIR CNPJ DA CPL]`, `[INSERIR NOME E CRC]` do responsável técnico, `[INSERIR E-MAIL / WHATSAPP]` (rodapé)
-- [ ] `[INSERIR DEPOIMENTO REAL]` (2 blocos na home, com autorização por escrito)
+- [ ] Depoimentos reais (com autorização por escrito): preencher a lista `DEPOIMENTOS` em `app/page.tsx`; a seção "Quem já usa" só aparece quando houver ao menos um
 - [ ] Dados do controlador e do DPO na Política de Privacidade; revisão jurídica dos Termos de Uso
 - [ ] Escolher o gateway de pagamento (Mercado Pago, Pagar.me, Asaas, Stripe…) e implementar o webhook que ativa a assinatura
 - [ ] Validar com o time técnico da CPL as premissas setoriais (ICMS/ISS/IPI/DAS) e as fatias de PIS/Cofins e ICMS/ISS dentro do DAS
