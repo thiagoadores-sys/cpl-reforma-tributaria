@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Importacao } from '@/components/Carteira'
 import { EnviarNotas } from '@/components/cliente/FichaCliente'
 import { ImportarDocumentos } from '@/components/ImportarDocumentos'
+import { OpcoesClientes } from '@/components/OpcoesClientes'
 import { SomenteAssinantes } from '@/components/SomenteAssinantes'
 import { paraInput } from '@/lib/companies'
 import { depsNavegador } from '@/lib/documentos/navegador'
@@ -372,9 +373,7 @@ function NotasDeUm() {
         <label htmlFor="notas-cliente" className="rotulo">Cliente</label>
         <select id="notas-cliente" className="campo" value={id} onChange={(e) => setId(e.target.value)}>
           <option value="">Escolha o cliente…</option>
-          {ordenadas.map((e) => (
-            <option key={e.id} value={e.id}>{e.razaoSocial} · {mascaraDocumento(e.cnpj)}</option>
-          ))}
+          <OpcoesClientes empresas={ordenadas} comCnpj />
         </select>
         {emp && (
           <p className="mt-1 text-xs text-suave">

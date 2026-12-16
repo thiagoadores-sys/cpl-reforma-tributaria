@@ -5,7 +5,8 @@ import { SomenteAssinantes } from '@/components/SomenteAssinantes'
 import { PLANOS, temAcesso } from '@/lib/plans'
 import { BRANDING_CPL, useApp, type Branding } from '@/lib/store'
 import { ANOS, CENARIOS, PERFIS, REGIMES, SETORES, aplicarCenario, fmtBRL, fmtPct, simular, type Ano, type CenarioId } from '@/lib/taxEngine'
-import { mascaraDocumento } from '@/lib/validators'
+import { OpcoesClientes } from '@/components/OpcoesClientes'
+import { porteDa } from '@/lib/categoria'
 
 export function Relatorio() {
   const { assinante, pronto } = useApp()
@@ -60,7 +61,7 @@ function RelatorioAssinante() {
 
         <h2 className="mt-6 text-2xl font-bold" style={{ color: marca.corSecundaria }}>Resumo executivo — Reforma Tributária</h2>
         <p className="mt-1 text-sm text-[#4b5b6e]">
-          {nomeEmpresa} · {REGIMES[e.regime]} · {SETORES[e.setor].rotulo} · {PERFIS[e.perfil]} · faturamento {fmtBRL(e.faturamento)}/ano
+          {nomeEmpresa} · {REGIMES[e.regime]} · {porteDa(e.faturamento, e.regime)} · {SETORES[e.setor].rotulo} · {PERFIS[e.perfil]} · faturamento {fmtBRL(e.faturamento)}/ano
         </p>
 
         <section className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-5">
@@ -172,11 +173,7 @@ function SeletorRelatorio() {
           {pro && ordenadas.length > 0 ? (
             <select id="rel-cliente" className="campo" value={empresaId ?? ''} onChange={(e) => selecionarEmpresa(e.target.value || null)}>
               <option value="">{empresaId ? 'Simulação livre (sem cliente)' : `Simulação atual — ${nomeEmpresa}`}</option>
-              {ordenadas.map((emp) => (
-                <option key={emp.id} value={emp.id}>
-                  {emp.razaoSocial} · {mascaraDocumento(emp.cnpj)}
-                </option>
-              ))}
+              <OpcoesClientes empresas={ordenadas} comCnpj />
             </select>
           ) : (
             <p id="rel-cliente" className="campo text-suave">{nomeEmpresa}</p>

@@ -7,8 +7,10 @@ import { PLANOS, temAcesso } from '@/lib/plans'
 import { useApp } from '@/lib/store'
 import {
   ANOS, CENARIOS, aplicarCenario, comAliquotaCombinada, fmtBRL, fmtPct, simular,
-  type Ano, type CenarioId,
+  type Ano, type CenarioId, type EmpresaInput,
 } from '@/lib/taxEngine'
+import { categoriaCliente } from '@/lib/categoria'
+import { OpcoesClientes } from '@/components/OpcoesClientes'
 import { MargemRepasse, Markup, Parametros, SimplesHibrido, SplitPayment } from './Avancados'
 import { Deslizante, Kpi, Secao } from './Campos'
 import { textoPendencia } from '@/lib/documentos/extracao'
@@ -57,13 +59,15 @@ function SimuladorAssinante() {
       {temAcesso(tier, 'pro') && (
         <div className="card mb-6 flex flex-wrap items-center gap-3">
           <label htmlFor="sel-empresa" className="text-sm font-medium">Empresa da carteira</label>
-          <select id="sel-empresa" className="campo max-w-md flex-1" value={empresaId ?? ''} onChange={(ev) => selecionarEmpresa(ev.target.value || null)}>
+          <select id="sel-empresa" className="campo max-w-2xl flex-1" value={empresaId ?? ''} onChange={(ev) => selecionarEmpresa(ev.target.value || null)}>
             <option value="">— Simulação livre —</option>
-            {empresas.map((x) => <option key={x.id} value={x.id}>{x.codigo} · {x.razaoSocial}</option>)}
+            <OpcoesClientes empresas={empresas} />
           </select>
           <Link href="/carteira" className="btn-fantasma text-xs">Gerenciar carteira →</Link>
         </div>
       )}
+
+      <CategoriaCliente e={e} />
 
       <div className="grid gap-6 lg:grid-cols-[360px_1fr]">
         <aside aria-label="Dados da simulação">
@@ -261,5 +265,40 @@ function SimuladorAssinante() {
         </div>
       </div>
     </div>
+  )
+}
+
+/** Categoria do cliente: enquadramento e tratamento na reforma, sempre à vista na simulação. */
+function CategoriaCliente({ e }: { e: EmpresaInput }) {
+  const c = categoriaCliente(e)
+  const blocos = [
+    ['Regime', c.regime],
+    ['Porte', c.porte],
+    ['Setor', c.setor],
+    ['Perfil de venda', c.perfil],
+  ]
+  const tom = { neutro: 'border-borda text-suave', destaque: 'border-teal/50 text-teal', alerta: 'border-alerta/50 text-alerta' }
+  return (
+    <section className="card mb-6" aria-labelledby="titulo-categoria">
+      <h2 id="titulo-categoria" className="text-xs font-semibold uppercase tracking-[0.2em] text-teal">Categoria do cliente</h2>
+      <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
+        {blocos.map(([rotulo, valor]) => (
+          <div key={rotulo} className="rounded-xl bg-painel-2 px-3 py-2">
+            <p className="text-xs text-suave">{rotulo}</p>
+            <p className="text-sm font-semibold">{valor}</p>
+          </div>
+        ))}
+      </div>
+      <p className="mt-3 rounded-xl border border-teal/40 bg-teal/5 px-3 py-2 text-sm">
+        <span className="text-suave">Na reforma: </span>
+        <strong className="text-teal">{c.tratamento.titulo}</strong>
+        <span className="text-suave"> — {c.tratamento.texto}</span>
+      </p>
+      <ul className="mt-3 flex flex-wrap gap-2" aria-label="Características do cliente">
+        {c.marcadores.map((m) => (
+          <li key={m.texto} className={`chip ${tom[m.tom]}`}>{m.texto}</li>
+        ))}
+      </ul>
+    </section>
   )
 }
