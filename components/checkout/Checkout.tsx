@@ -8,7 +8,7 @@ import { useApp } from '@/lib/store'
 import { createClient } from '@/lib/supabase/client'
 import { fmtBRL2 } from '@/lib/taxEngine'
 import {
-  bandeira, forcaSenha, mascaraCEP, mascaraCartao, mascaraDocumento, mascaraValidade, nomeValido, soDigitos,
+  bandeira, forcaSenha, REGRA_SENHA, mascaraCEP, mascaraCartao, mascaraDocumento, mascaraValidade, nomeValido, soDigitos,
   validarCEP, validarCVV, validarDocumento, validarEmail, validarLuhn, validarValidade,
 } from '@/lib/validators'
 
@@ -212,7 +212,7 @@ export function Checkout() {
                 erro={erros.razao}
                 autoComplete="organization"
               />
-              <Campo rotulo="Senha" tipo="password" valor={senha} onChange={setSenha} erro={erros.senha} autoComplete="new-password" ajuda="Mínimo de 8 caracteres, com letras e números." />
+              <Campo rotulo="Senha" tipo="password" valor={senha} onChange={setSenha} erro={erros.senha} autoComplete="new-password" ajuda={REGRA_SENHA} />
               <Campo rotulo="Confirmar senha" tipo="password" valor={senha2} onChange={setSenha2} erro={erros.senha2} autoComplete="new-password" />
             </div>
             <label className="flex items-center gap-2 text-sm">

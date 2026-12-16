@@ -45,9 +45,22 @@ export function mascaraDocumento(v: string) {
 
 export const validarEmail = (v: string) => /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(v.trim())
 
+// Regra de senha: 8+ caracteres, com número, maiúscula, minúscula e caractere especial.
+export const REGRA_SENHA = 'Mínimo de 8 caracteres, com número, letra maiúscula, letra minúscula e caractere especial (ex.: @ # $ !).'
+
+export function requisitosSenha(v: string) {
+  return [
+    { ok: v.length >= 8, texto: '8 caracteres ou mais' },
+    { ok: /\d/.test(v), texto: 'um número' },
+    { ok: /[A-Z]/.test(v), texto: 'uma letra maiúscula' },
+    { ok: /[a-z]/.test(v), texto: 'uma letra minúscula' },
+    { ok: /[^A-Za-z0-9\s]/.test(v), texto: 'um caractere especial' },
+  ]
+}
+
 export function forcaSenha(v: string): { ok: boolean; dica: string } {
-  if (v.length < 8) return { ok: false, dica: 'Mínimo de 8 caracteres.' }
-  if (!/[A-Za-z]/.test(v) || !/\d/.test(v)) return { ok: false, dica: 'Use letras e números.' }
+  const faltam = requisitosSenha(v).filter((r) => !r.ok).map((r) => r.texto)
+  if (faltam.length) return { ok: false, dica: `A senha precisa ter: ${faltam.join(', ')}.` }
   return { ok: true, dica: 'Senha adequada.' }
 }
 

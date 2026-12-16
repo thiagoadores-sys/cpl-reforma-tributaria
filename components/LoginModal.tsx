@@ -22,7 +22,7 @@ export function LoginModal({ aberto, fechar }: { aberto: boolean; fechar: () => 
   async function enviar(ev: FormEvent) {
     ev.preventDefault()
     if (!validarEmail(email)) return setErro('Informe um e-mail válido.')
-    if (senha.length < 6) return setErro('A senha deve ter ao menos 6 caracteres.')
+    if (senha.length < 8) return setErro('A senha tem ao menos 8 caracteres.')
     setEnviando(true)
     const r = await entrar(email, senha)
     setEnviando(false)
@@ -65,9 +65,8 @@ export function LoginModal({ aberto, fechar }: { aberto: boolean; fechar: () => 
           <div className="space-y-2 rounded-lg bg-painel-2 p-2 text-xs text-suave">
             <p>Ambiente de teste: o login comum entra sem assinatura (continua na demonstração).</p>
             <p className="font-mono text-[11px] leading-relaxed">
-              pro@cpl.teste · CplPro#2026<br />
-              intermediaria@cpl.teste · CplInter#2026<br />
-              basico@cpl.teste · CplBasico#2026
+              pro@cpl.teste · intermediaria@cpl.teste · basico@cpl.teste<br />
+              Senha: Cplreforma@2027
             </p>
             <button
               type="button"

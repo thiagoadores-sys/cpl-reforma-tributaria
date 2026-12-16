@@ -81,9 +81,9 @@ const CHAVE = 'cpl-reforma-v1'
  * em produção, login e assinatura vêm só do Supabase.
  */
 export const CONTAS_TESTE: Record<string, { senha: string; plano: PlanTier }> = {
-  'pro@cpl.teste': { senha: 'CplPro#2026', plano: 'pro' },
-  'intermediaria@cpl.teste': { senha: 'CplInter#2026', plano: 'intermediaria' },
-  'basico@cpl.teste': { senha: 'CplBasico#2026', plano: 'basica' },
+  'pro@cpl.teste': { senha: 'Cplreforma@2027', plano: 'pro' },
+  'intermediaria@cpl.teste': { senha: 'Cplreforma@2027', plano: 'intermediaria' },
+  'basico@cpl.teste': { senha: 'Cplreforma@2027', plano: 'basica' },
 }
 
 interface Contexto extends Estado {
