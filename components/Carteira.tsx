@@ -1,4 +1,5 @@
 'use client'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Bloqueado } from '@/components/Bloqueado'
@@ -121,7 +122,7 @@ function ListaEmpresas() {
               <tr key={emp.id}>
                 <td className="whitespace-nowrap text-suave">{emp.codigo}</td>
                 <td>
-                  <p className="font-medium">{emp.razaoSocial}</p>
+                  <Link href={`/carteira/cliente?id=${encodeURIComponent(emp.id)}`} className="font-medium hover:text-teal hover:underline">{emp.razaoSocial}</Link>
                   <p className="text-xs text-suave">{mascaraDocumento(emp.cnpj)}</p>
                   {emp.simplesHibrido && <span className="chip mt-1 border-teal/40 text-teal">Simples Híbrido</span>}{' '}
                   {decreto && <span className="chip mt-1 border-erro/50 text-erro">Dec. 13.194/2026</span>}{' '}
@@ -141,16 +142,21 @@ function ListaEmpresas() {
                 </td>
                 <td className={`whitespace-nowrap ${r.delta > 0 ? 'text-erro' : 'text-sucesso'}`}>{fmtBRL(r.delta)}</td>
                 <td>
-                  <button
-                    type="button"
-                    className="btn-secundario px-3 py-1.5 text-xs"
-                    onClick={() => {
-                      selecionarEmpresa(emp.id)
-                      router.push('/simulador')
-                    }}
-                  >
-                    Simular
-                  </button>
+                  <div className="flex gap-1.5">
+                    <Link href={`/carteira/cliente?id=${encodeURIComponent(emp.id)}`} className="btn-primario px-3 py-1.5 text-xs">
+                      Abrir
+                    </Link>
+                    <button
+                      type="button"
+                      className="btn-secundario px-3 py-1.5 text-xs"
+                      onClick={() => {
+                        selecionarEmpresa(emp.id)
+                        router.push('/simulador')
+                      }}
+                    >
+                      Simular
+                    </button>
+                  </div>
                 </td>
               </tr>
             ))}

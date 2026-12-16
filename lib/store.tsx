@@ -7,8 +7,24 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CARTEIRA_DEMO, paraInput, type Empresa } from './companies'
 import type { ChavePendencia, Pendencia } from './documentos/extracao'
-import { carregarConta, salvarBranding, salvarEmpresas } from './data'
+import {
+  abrirPedidoNoBanco,
+  atualizarEmpresaNoBanco,
+  carregarConta,
+  carregarDadosConta,
+  enviarLogoNoBanco,
+  carregarNotas,
+  salvarBranding,
+  salvarEmpresas,
+  salvarNotas,
+  salvarPagamentoNoBanco,
+  salvarPerfilNoBanco,
+  type FormaPagamento,
+  type PedidoAssinatura,
+} from './data'
+import { mesclarNotas, type Lido, type NotaFiscal, type ResultadoEnvio } from './notas/nfe'
 import type { Ciclo, PlanTier } from './plans'
+import { forcaSenha, validarEmail } from './validators'
 import { createClient, supabaseConfigurado } from './supabase/client'
 import { EMPRESA_PADRAO, PARAMS_PADRAO, type Ano, type CenarioId, type EmpresaInput, type TaxParams } from './taxEngine'
 
@@ -56,6 +72,12 @@ interface Estado {
   branding: Branding
   /** Pendências da empresa em simulação (dados estimados por falta de documento) */
   pendenciasDados: Pendencia[]
+  /** Resumo das notas fiscais por empresa (id da empresa → notas) */
+  notas: Record<string, NotaFiscal[]>
+  /** Minha conta */
+  perfil: { documento: string; organizacao: string }
+  pagamento: FormaPagamento | null
+  pedidosAssinatura: PedidoAssinatura[]
 }
 
 const INICIAL: Estado = {
@@ -72,6 +94,10 @@ const INICIAL: Estado = {
   ano: 2033,
   branding: BRANDING_CPL,
   pendenciasDados: [],
+  notas: {},
+  perfil: { documento: '', organizacao: '' },
+  pagamento: null,
+  pedidosAssinatura: [],
 }
 
 const CHAVE = 'cpl-reforma-v1'
@@ -100,9 +126,19 @@ interface Contexto extends Estado {
   atualizarBranding: (b: Branding) => Promise<void>
   entrar: (email: string, senha: string) => Promise<{ ok: boolean; erro?: string }>
   sair: () => Promise<void>
-  assinar: (a: Assinatura, u: Usuario) => void
+  assinar: (a: Assinatura, u: Usuario, pagamento?: FormaPagamento, perfil?: Estado['perfil']) => void
   entrarComoAssinanteTeste: () => void
   restaurarPadroes: () => void
+  carregarNotasEmpresa: (empresaId: string) => Promise<void>
+  enviarNotas: (empresaId: string, lidos: { arquivo: string; lido: Lido }[]) => Promise<ResultadoEnvio>
+  atualizarEmpresa: (empresaId: string, dados: Partial<Empresa>) => Promise<void>
+  salvarPerfil: (p: { nome: string; documento: string; organizacao: string }) => Promise<void>
+  alterarSenha: (atual: string, nova: string) => Promise<void>
+  alterarEmail: (novo: string) => Promise<string>
+  salvarPagamento: (f: FormaPagamento) => Promise<void>
+  pedirMudancaAssinatura: (p: { tipo: 'troca' | 'cancelamento'; tier?: PlanTier; ciclo?: Ciclo; motivo?: string }) => Promise<void>
+  /** Envia a imagem da logo e devolve o endereço para usar no relatório */
+  enviarLogo: (arquivo: File) => Promise<string>
 }
 
 const Ctx = createContext<Contexto | null>(null)
@@ -120,11 +156,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (salvo) {
         const dados = JSON.parse(salvo) as Partial<Estado>
         dados.pendenciasDados ??= []
+        dados.notas ??= {}
+        dados.perfil ??= { documento: '', organizacao: '' }
+        dados.pedidosAssinatura ??= []
         if (!modoDemo) {
           // Com banco configurado, login e assinatura só valem se vierem do Supabase
           delete dados.usuario
           delete dados.assinatura
           delete dados.orgId
+          delete dados.notas // notas vêm do banco
+          delete dados.perfil
+          delete dados.pagamento
+          delete dados.pedidosAssinatura
         }
         setEstado((e) => ({ ...e, ...dados, params: { ...PARAMS_PADRAO, ...dados.params }, entrada: { ...EMPRESA_PADRAO, ...dados.entrada } }))
       }
@@ -147,6 +190,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const aplicarConta = useCallback(async (email: string, nome?: string) => {
     const conta = await carregarConta()
     if (!conta) return
+    const extra = await carregarDadosConta(conta.orgId).catch(() => null)
     setEstado((e) => ({
       ...e,
       usuario: { email, nome: nome ?? e.usuario?.nome ?? email },
@@ -158,7 +202,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
         metodo: '',
         desde: '',
       },
-      empresas: conta.empresas.length ? conta.empresas : e.empresas,
+      empresas: conta.empresas,
+      empresaId: null,
+      notas: {},
+      perfil: { documento: extra?.documento ?? '', organizacao: conta.orgNome },
+      pagamento: extra?.pagamento ?? null,
+      pedidosAssinatura: extra?.pedidos ?? [],
       branding: conta.branding ? { ...e.branding, ...conta.branding, nomeEscritorio: conta.orgNome } : e.branding,
     }))
   }, [])
@@ -231,7 +280,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
           usuario: { email, nome: conta ? `Teste ${conta.plano}` : (e.usuario?.nome ?? email.split('@')[0]) },
           ...(conta
             ? {
-                assinatura: { tier: conta.plano, ciclo: 'anual' as const, status: 'ativa' as const, metodo: 'conta de teste', desde: new Date().toISOString() },
+                assinatura: { tier: conta.plano, ciclo: 'anual' as const, status: 'ativa' as const, metodo: 'credito', desde: new Date().toISOString() },
+                pagamento: { metodo: 'credito' as const, bandeira: 'Visa', final: '4242', validade: '12/30', titular: 'TITULAR TESTE', atualizadoEm: new Date().toISOString() },
+                perfil: { documento: '', organizacao: `Empresa Teste ${conta.plano}` },
                 entrada: EMPRESA_PADRAO,
                 nomeEmpresa: 'Minha empresa',
                 empresaId: null,
@@ -251,12 +302,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const sair = useCallback(async () => {
     if (!modoDemo) await createClient().auth.signOut()
-    setEstado((e) => ({ ...e, usuario: null, assinatura: null, orgId: null }))
+    setEstado((e) => ({ ...e, usuario: null, assinatura: null, orgId: null, pagamento: null, pedidosAssinatura: [], perfil: INICIAL.perfil }))
   }, [modoDemo])
 
-  const assinar = useCallback((a: Assinatura, u: Usuario) => {
+  const assinar = useCallback((a: Assinatura, u: Usuario, pagamento?: FormaPagamento, perfil?: Estado['perfil']) => {
     // Nova assinatura: a simulação passa a usar os dados da própria empresa
-    setEstado((e) => ({ ...e, assinatura: a, usuario: u, entrada: EMPRESA_PADRAO, nomeEmpresa: 'Minha empresa', empresaId: null, cenario: 'base' }))
+    setEstado((e) => ({
+      ...e,
+      assinatura: a,
+      usuario: u,
+      entrada: EMPRESA_PADRAO,
+      nomeEmpresa: 'Minha empresa',
+      empresaId: null,
+      cenario: 'base',
+      ...(pagamento ? { pagamento } : {}),
+      ...(perfil ? { perfil } : {}),
+    }))
   }, [])
 
   // Só no modo demonstração (sem banco): abre a conta de um escritório assinante PRO de teste
@@ -277,6 +338,131 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setEstado((e) => ({ ...e, params: PARAMS_PADRAO, entrada: EMPRESA_PADRAO, cenario: 'base', empresaId: null, nomeEmpresa: 'Minha empresa' }))
   }, [])
 
+  const carregarNotasEmpresa = useCallback(
+    async (empresaId: string) => {
+      if (modoDemo) return
+      const lista = await carregarNotas(empresaId)
+      setEstado((e) => ({ ...e, notas: { ...e.notas, [empresaId]: lista } }))
+    },
+    [modoDemo]
+  )
+
+  const enviarNotas = useCallback(
+    async (empresaId: string, lidos: { arquivo: string; lido: Lido }[]) => {
+      const { todas, resultado } = mesclarNotas(estado.notas[empresaId] ?? [], lidos)
+      if (!modoDemo && estado.orgId) await salvarNotas(estado.orgId, empresaId, resultado.novas, resultado.canceladas)
+      setEstado((e) => ({ ...e, notas: { ...e.notas, [empresaId]: todas } }))
+      return resultado
+    },
+    [modoDemo, estado.orgId, estado.notas]
+  )
+
+  const atualizarEmpresa = useCallback(
+    async (empresaId: string, dados: Partial<Empresa>) => {
+      if (!modoDemo) await atualizarEmpresaNoBanco(empresaId, dados)
+      setEstado((e) => {
+        const empresas = e.empresas.map((x) => (x.id === empresaId ? { ...x, ...dados } : x))
+        const emp = empresas.find((x) => x.id === empresaId)
+        // Se for a empresa aberta no simulador, a simulação passa a usar os dados novos
+        return { ...e, empresas, ...(e.empresaId === empresaId && emp ? { entrada: paraInput(emp, e.entrada) } : {}) }
+      })
+    },
+    [modoDemo]
+  )
+
+  // ---------- Minha conta ----------
+  const salvarPerfil = useCallback(
+    async (p: { nome: string; documento: string; organizacao: string }) => {
+      if (!modoDemo && estado.orgId) await salvarPerfilNoBanco(estado.orgId, p)
+      setEstado((e) => ({
+        ...e,
+        usuario: e.usuario ? { ...e.usuario, nome: p.nome } : e.usuario,
+        perfil: { documento: p.documento, organizacao: p.organizacao },
+        branding: e.branding.nomeEscritorio && p.organizacao ? { ...e.branding, nomeEscritorio: p.organizacao } : e.branding,
+      }))
+    },
+    [modoDemo, estado.orgId]
+  )
+
+  const alterarSenha = useCallback(
+    async (atual: string, nova: string) => {
+      if (!forcaSenha(nova).ok) throw new Error(forcaSenha(nova).dica)
+      if (atual === nova) throw new Error('A nova senha precisa ser diferente da atual.')
+      const email = estado.usuario?.email ?? ''
+      if (modoDemo) {
+        const conta = CONTAS_TESTE[email.toLowerCase()]
+        if (conta && conta.senha !== atual) throw new Error('Senha atual incorreta.')
+        return // demonstração: nada é gravado
+      }
+      const supabase = createClient()
+      // Confirma a senha atual antes de trocar
+      const { error: e1 } = await supabase.auth.signInWithPassword({ email, password: atual })
+      if (e1) throw new Error('Senha atual incorreta.')
+      const { error } = await supabase.auth.updateUser({ password: nova })
+      if (error) throw new Error('Não foi possível trocar a senha. Tente novamente.')
+    },
+    [modoDemo, estado.usuario?.email]
+  )
+
+  const alterarEmail = useCallback(
+    async (novo: string) => {
+      const email = novo.trim().toLowerCase()
+      if (!validarEmail(email)) throw new Error('Informe um e-mail válido.')
+      if (email === estado.usuario?.email.toLowerCase()) throw new Error('Este já é o seu e-mail.')
+      if (modoDemo) {
+        setEstado((e) => ({ ...e, usuario: e.usuario ? { ...e.usuario, email } : e.usuario }))
+        return 'E-mail alterado (demonstração).'
+      }
+      const site = process.env.NEXT_PUBLIC_SITE_URL ?? (typeof location !== 'undefined' ? location.origin : '')
+      const { error } = await createClient().auth.updateUser({ email }, { emailRedirectTo: `${site}/conta?aba=acesso` })
+      if (error) throw new Error('Não foi possível alterar o e-mail. Ele pode já estar em uso.')
+      return `Enviamos um link de confirmação para ${email}. O login muda depois que você clicar no link.`
+    },
+    [modoDemo, estado.usuario?.email]
+  )
+
+  const salvarPagamento = useCallback(
+    async (f: FormaPagamento) => {
+      if (!modoDemo && estado.orgId) await salvarPagamentoNoBanco(estado.orgId, f)
+      setEstado((e) => ({ ...e, pagamento: f, assinatura: e.assinatura ? { ...e.assinatura, metodo: f.metodo } : e.assinatura }))
+    },
+    [modoDemo, estado.orgId]
+  )
+
+  const pedirMudancaAssinatura = useCallback(
+    async (p: { tipo: 'troca' | 'cancelamento'; tier?: PlanTier; ciclo?: Ciclo; motivo?: string }) => {
+      let id = `pedido-${Date.now()}`
+      if (!modoDemo && estado.orgId) id = await abrirPedidoNoBanco(estado.orgId, p)
+      const pedido: PedidoAssinatura = {
+        id,
+        tipo: p.tipo,
+        tier: p.tier ?? null,
+        ciclo: p.ciclo ?? null,
+        motivo: p.motivo ?? '',
+        status: 'aberto',
+        criadoEm: new Date().toISOString(),
+      }
+      setEstado((e) => ({ ...e, pedidosAssinatura: [pedido, ...e.pedidosAssinatura] }))
+    },
+    [modoDemo, estado.orgId]
+  )
+
+  const enviarLogo = useCallback(
+    async (arquivo: File) => {
+      if (!['image/png', 'image/jpeg', 'image/webp'].includes(arquivo.type)) throw new Error('Use uma imagem PNG, JPG ou WEBP.')
+      if (arquivo.size > 1024 * 1024) throw new Error('A imagem deve ter até 1 MB.')
+      if (!modoDemo && estado.orgId) return enviarLogoNoBanco(estado.orgId, arquivo)
+      // Demonstração: a imagem fica neste navegador
+      return await new Promise<string>((ok, falha) => {
+        const leitor = new FileReader()
+        leitor.onload = () => ok(String(leitor.result))
+        leitor.onerror = () => falha(new Error('Não foi possível ler a imagem.'))
+        leitor.readAsDataURL(arquivo)
+      })
+    },
+    [modoDemo, estado.orgId]
+  )
+
   const valor = useMemo<Contexto>(
     () => ({
       ...estado,
@@ -296,8 +482,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
       assinar,
       entrarComoAssinanteTeste,
       restaurarPadroes,
+      carregarNotasEmpresa,
+      enviarNotas,
+      atualizarEmpresa,
+      salvarPerfil,
+      alterarSenha,
+      alterarEmail,
+      salvarPagamento,
+      pedirMudancaAssinatura,
+      enviarLogo,
     }),
-    [estado, pronto, modoDemo, atualizar, setEntrada, setParams, selecionarEmpresa, adicionarEmpresas, atualizarBranding, entrar, sair, assinar, entrarComoAssinanteTeste, restaurarPadroes]
+    [estado, pronto, modoDemo, atualizar, setEntrada, setParams, selecionarEmpresa, adicionarEmpresas, atualizarBranding, entrar, sair, assinar, entrarComoAssinanteTeste, restaurarPadroes, carregarNotasEmpresa, enviarNotas, atualizarEmpresa, salvarPerfil, alterarSenha, alterarEmail, salvarPagamento, pedirMudancaAssinatura, enviarLogo]
   )
 
   return <Ctx.Provider value={valor}>{children}</Ctx.Provider>

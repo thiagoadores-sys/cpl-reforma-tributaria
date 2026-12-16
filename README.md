@@ -117,3 +117,11 @@ Siga a skill **deploy-github-vercel-supabase**: repositório no GitHub, projeto 
 - [ ] Escolher o gateway de pagamento (Mercado Pago, Pagar.me, Asaas, Stripe…) e implementar o webhook que ativa a assinatura
 - [ ] Validar com o time técnico da CPL as premissas setoriais (ICMS/ISS/IPI/DAS) e as fatias de PIS/Cofins e ICMS/ISS dentro do DAS
 - [ ] Logo em SVG (hoje em PNG) para nitidez máxima
+
+## Área do sistema (assinante logado)
+
+- **Moldura de sistema**: barra lateral (Carteira · Simulador · Relatórios · Marca do relatório · Perfil · Login e senha · Assinatura · Forma de pagamento · Sair) e barra superior com o menu da conta. Visitantes continuam vendo o site de vendas.
+- **Ficha do cliente** (`/carteira/cliente?id=`, PRO): envio de XML de NF-e, NFC-e e NFS-e nacional (soltos ou em ZIP), com cancelamentos e devoluções; faturamento e compras mês a mês, maiores clientes e fornecedores, tributos destacados e botão "Atualizar dados do cliente" (faturamento, compras e % de fornecedores fora do Simples pelo CRT). O XML não é guardado: só o resumo na tabela `invoices`. Notas fictícias para teste: `public/exemplos/notas-exemplo.zip` (`npm run notas-exemplo`; teste: `npm run test:notas`).
+- **Relatório**: escolha do cliente da carteira, do ano e do cenário.
+- **Minha conta** (`/conta`): perfil; e-mail e senha (confirma a senha atual; e-mail novo recebe link de confirmação); marca do relatório (upload da logo no Storage `logos/<org>/`, cores e rodapé, PRO); pedidos de troca de plano e cancelamento (tabela `subscription_requests`, atendidos pela CPL até o gateway ser integrado); forma de pagamento (tabela `payment_methods`, sem política de exclusão: só troca; guarda bandeira, final e validade, nunca o número nem o CVV).
+- Supabase → Authentication: ativar também **Leaked password protection** (bloqueia senhas vazadas).

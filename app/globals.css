@@ -94,6 +94,46 @@ body {
   }
 }
 
+/* Área do sistema (assinante logado): visual de painel tecnológico */
+.sistema {
+  background:
+    radial-gradient(1200px 500px at 85% -10%, rgb(45 212 191 / 0.10), transparent 60%),
+    radial-gradient(900px 500px at -10% 110%, rgb(45 212 191 / 0.06), transparent 60%),
+    linear-gradient(rgb(31 61 97 / 0.18) 1px, transparent 1px) 0 0 / 32px 32px,
+    linear-gradient(90deg, rgb(31 61 97 / 0.18) 1px, transparent 1px) 0 0 / 32px 32px,
+    var(--color-fundo);
+}
+.sistema .card {
+  background: linear-gradient(180deg, rgb(17 48 79 / 0.82), rgb(11 37 69 / 0.82));
+  backdrop-filter: blur(6px);
+  box-shadow: inset 0 1px 0 rgb(45 212 191 / 0.10), 0 18px 40px -24px rgb(0 0 0 / 0.7);
+}
+.sistema .tabela td,
+.sistema .text-2xl,
+.sistema .text-3xl {
+  font-variant-numeric: tabular-nums;
+}
+.lateral {
+  background: linear-gradient(180deg, rgb(11 37 69 / 0.96), rgb(6 22 41 / 0.98));
+  box-shadow: inset -1px 0 0 rgb(45 212 191 / 0.12);
+}
+.lateral-link[aria-current='page'] {
+  background: linear-gradient(90deg, rgb(45 212 191 / 0.18), rgb(45 212 191 / 0.02));
+  color: var(--color-teal);
+  box-shadow: inset 2px 0 0 var(--color-teal);
+}
+.ponto-vivo {
+  box-shadow: 0 0 0 0 rgb(74 222 128 / 0.6);
+  animation: pulso 2.4s infinite;
+}
+@keyframes pulso {
+  70% { box-shadow: 0 0 0 6px rgb(74 222 128 / 0); }
+  100% { box-shadow: 0 0 0 0 rgb(74 222 128 / 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ponto-vivo { animation: none; }
+}
+
 /* Slider de faixa */
 input[type='range'] {
   accent-color: var(--color-teal);
@@ -112,6 +152,13 @@ input[type='range'] {
   }
   .no-print {
     display: none !important;
+  }
+  .sistema {
+    background: #fff !important;
+  }
+  .sistema-conteudo {
+    margin: 0 !important;
+    padding: 0 !important;
   }
   .print-page {
     box-shadow: none !important;

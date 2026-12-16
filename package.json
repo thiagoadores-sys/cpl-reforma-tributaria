@@ -11,7 +11,9 @@
     "test:engine": "tsx scripts/test-engine.ts",
     "test:documentos": "tsx scripts/test-documentos.mts",
     "planilha": "python3 scripts/gerar_planilha_base.py",
-    "pdfs-exemplo": "python3 scripts/gerar_pdfs_exemplo.py"
+    "pdfs-exemplo": "python3 scripts/gerar_pdfs_exemplo.py",
+    "test:notas": "tsx scripts/test-notas.mts",
+    "notas-exemplo": "python3 scripts/gerar_notas_exemplo.py"
   },
   "dependencies": {
     "@supabase/ssr": "^0.7.0",

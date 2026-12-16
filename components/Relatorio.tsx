@@ -1,10 +1,11 @@
 'use client'
-import { useMemo, useState } from 'react'
-import { Bloqueado } from '@/components/Bloqueado'
+import Link from 'next/link'
+import { useMemo } from 'react'
 import { SomenteAssinantes } from '@/components/SomenteAssinantes'
 import { PLANOS, temAcesso } from '@/lib/plans'
 import { BRANDING_CPL, useApp, type Branding } from '@/lib/store'
-import { CENARIOS, PERFIS, REGIMES, SETORES, aplicarCenario, fmtBRL, fmtPct, simular } from '@/lib/taxEngine'
+import { ANOS, CENARIOS, PERFIS, REGIMES, SETORES, aplicarCenario, fmtBRL, fmtPct, simular, type Ano, type CenarioId } from '@/lib/taxEngine'
+import { mascaraDocumento } from '@/lib/validators'
 
 export function Relatorio() {
   const { assinante, pronto } = useApp()
@@ -16,7 +17,7 @@ export function Relatorio() {
 }
 
 function RelatorioAssinante() {
-  const { entrada, params, cenario, ano, nomeEmpresa, branding, tier, atualizarBranding, pronto } = useApp()
+  const { entrada, params, cenario, ano, nomeEmpresa, branding, tier } = useApp()
   const pro = temAcesso(tier, 'pro')
   const marca: Branding = pro ? branding : BRANDING_CPL
   const { e, p } = useMemo(() => aplicarCenario(entrada, params, CENARIOS[cenario].ajuste), [entrada, params, cenario])
@@ -30,16 +31,15 @@ function RelatorioAssinante() {
       <div className="no-print mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Relatório executivo</h1>
-          <p className="text-sm text-suave">Use “Salvar como PDF” na janela de impressão. Ano {ano}, cenário {CENARIOS[cenario].rotulo}.</p>
+          <p className="text-sm text-suave">Escolha o cliente, o ano e o cenário. Depois, use “Salvar como PDF” na janela de impressão.</p>
         </div>
-        <button type="button" className="btn-primario" onClick={() => window.print()}>Imprimir / salvar PDF</button>
+        <div className="flex flex-wrap gap-2">
+          {pro && <Link href="/conta?aba=marca" className="btn-secundario">Marca do relatório</Link>}
+          <button type="button" className="btn-primario" onClick={() => window.print()}>Imprimir / salvar PDF</button>
+        </div>
       </div>
 
-      <div className="no-print mb-6">
-        <Bloqueado minimo="pro" titulo="Relatórios com a marca do seu escritório">
-          <EditorBranding key={pronto ? 'carregado' : 'inicial'} inicial={branding} salvar={atualizarBranding} />
-        </Bloqueado>
-      </div>
+      <SeletorRelatorio />
 
       <article
         className="print-page mx-auto max-w-[210mm] rounded-xl bg-white p-8 text-[#14202e] shadow-2xl sm:p-10"
@@ -159,59 +159,46 @@ function Barra({ rotulo, pct, max, cor, destaque }: { rotulo: string; pct: numbe
   )
 }
 
-function EditorBranding({ inicial, salvar }: { inicial: Branding; salvar: (b: Branding) => Promise<void> }) {
-  const [b, setB] = useState(inicial)
-  const [msg, setMsg] = useState('')
-  const urlOk = !b.logoUrl || /^https:\/\//i.test(b.logoUrl) || b.logoUrl.startsWith('/')
-  const hexOk = (v: string) => /^#[0-9a-f]{6}$/i.test(v)
-  const ok = urlOk && hexOk(b.corPrimaria) && hexOk(b.corSecundaria) && b.rodape.length <= 300
-
+/** Barra de escolha do relatório: cliente da carteira (PRO), ano e cenário. */
+function SeletorRelatorio() {
+  const { empresas, empresaId, nomeEmpresa, selecionarEmpresa, ano, cenario, atualizar, tier } = useApp()
+  const pro = tier === 'pro'
+  const ordenadas = useMemo(() => [...empresas].sort((a, b) => a.razaoSocial.localeCompare(b.razaoSocial, 'pt-BR')), [empresas])
   return (
-    <section className="card" aria-labelledby="t-branding">
-      <h2 id="t-branding" className="font-bold">White-label</h2>
-      <p className="mb-4 text-sm text-suave">Logo, cores e rodapé aplicados aos relatórios do seu escritório.</p>
-      <div className="grid gap-4 md:grid-cols-2">
+    <section className="card no-print mb-6" aria-label="Opções do relatório">
+      <div className="grid gap-4 md:grid-cols-[2fr_1fr_1fr]">
         <div>
-          <label htmlFor="b-nome" className="rotulo">Nome do escritório</label>
-          <input id="b-nome" className="campo" value={b.nomeEscritorio} onChange={(e) => setB({ ...b, nomeEscritorio: e.target.value })} />
+          <label htmlFor="rel-cliente" className="rotulo">{pro ? 'Cliente' : 'Empresa'}</label>
+          {pro && ordenadas.length > 0 ? (
+            <select id="rel-cliente" className="campo" value={empresaId ?? ''} onChange={(e) => selecionarEmpresa(e.target.value || null)}>
+              <option value="">{empresaId ? 'Simulação livre (sem cliente)' : `Simulação atual — ${nomeEmpresa}`}</option>
+              {ordenadas.map((emp) => (
+                <option key={emp.id} value={emp.id}>
+                  {emp.razaoSocial} · {mascaraDocumento(emp.cnpj)}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <p id="rel-cliente" className="campo text-suave">{nomeEmpresa}</p>
+          )}
+          {pro && ordenadas.length === 0 && (
+            <p className="mt-1 text-xs text-suave">
+              Nenhum cliente na carteira. <Link href="/carteira" className="text-teal hover:underline">Importe ou cadastre clientes</Link>.
+            </p>
+          )}
         </div>
         <div>
-          <label htmlFor="b-logo" className="rotulo">URL do logo (https://)</label>
-          <input id="b-logo" className={`campo ${urlOk ? '' : 'campo-erro'}`} placeholder="https://…/logo.png" value={b.logoUrl} onChange={(e) => setB({ ...b, logoUrl: e.target.value.trim() })} />
-          {!urlOk && <p className="msg-erro">Use um endereço https://</p>}
+          <label htmlFor="rel-ano" className="rotulo">Ano em destaque</label>
+          <select id="rel-ano" className="campo" value={ano} onChange={(e) => atualizar({ ano: Number(e.target.value) as Ano })}>
+            {ANOS.map((a) => <option key={a} value={a}>{a}</option>)}
+          </select>
         </div>
-        {(['corPrimaria', 'corSecundaria'] as const).map((k) => (
-          <div key={k}>
-            <label htmlFor={`b-${k}`} className="rotulo">{k === 'corPrimaria' ? 'Cor primária (destaques)' : 'Cor secundária (títulos)'}</label>
-            <div className="flex gap-2">
-              <input type="color" aria-label={`Seletor ${k}`} className="h-10 w-12 rounded-lg border border-borda bg-fundo" value={hexOk(b[k]) ? b[k] : '#000000'} onChange={(e) => setB({ ...b, [k]: e.target.value })} />
-              <input id={`b-${k}`} className={`campo ${hexOk(b[k]) ? '' : 'campo-erro'}`} value={b[k]} onChange={(e) => setB({ ...b, [k]: e.target.value })} />
-            </div>
-          </div>
-        ))}
-        <div className="md:col-span-2">
-          <label htmlFor="b-rodape" className="rotulo">Rodapé do relatório ({b.rodape.length}/300)</label>
-          <textarea id="b-rodape" rows={2} className="campo" maxLength={300} value={b.rodape} onChange={(e) => setB({ ...b, rodape: e.target.value })} />
+        <div>
+          <label htmlFor="rel-cenario" className="rotulo">Cenário</label>
+          <select id="rel-cenario" className="campo" value={cenario} onChange={(e) => atualizar({ cenario: e.target.value as CenarioId })}>
+            {(Object.keys(CENARIOS) as CenarioId[]).map((c) => <option key={c} value={c}>{CENARIOS[c].rotulo}</option>)}
+          </select>
         </div>
-      </div>
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          className="btn-primario"
-          disabled={!ok}
-          onClick={async () => {
-            try {
-              await salvar(b)
-              setMsg('Marca aplicada ao relatório.')
-            } catch (err) {
-              setMsg(`Erro: ${(err as Error).message}`)
-            }
-          }}
-        >
-          Aplicar marca
-        </button>
-        <button type="button" className="btn-fantasma" onClick={() => setB(BRANDING_CPL)}>Voltar à marca CPL</button>
-        <p aria-live="polite" className="text-sm text-teal">{msg}</p>
       </div>
     </section>
   )

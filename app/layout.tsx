@@ -1,8 +1,6 @@
 import type { Metadata, Viewport } from 'next'
 import { Inter } from 'next/font/google'
-import { CookieBanner } from '@/components/CookieBanner'
-import { Header } from '@/components/Header'
-import { Rodape } from '@/components/Rodape'
+import { Moldura } from '@/components/sistema/Moldura'
 import { AppProvider } from '@/lib/store'
 import './globals.css'
 
@@ -36,10 +34,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           Pular para o conteúdo
         </a>
         <AppProvider>
-          <Header />
-          <main id="conteudo">{children}</main>
-          <Rodape />
-          <CookieBanner />
+          <Moldura>{children}</Moldura>
         </AppProvider>
       </body>
     </html>

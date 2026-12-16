@@ -182,6 +182,76 @@ export type Database = {
           },
         ]
       }
+      invoices: {
+        Row: {
+          access_key: string
+          cancelled: boolean
+          company_id: string
+          counterpart_doc: string | null
+          counterpart_name: string | null
+          created_at: string
+          id: string
+          issue_date: string
+          issuer_crt: number | null
+          kind: string
+          model: string
+          number: string | null
+          organization_id: string
+          taxes: NonNullable<Json>
+          total: number
+        }
+        ComputedFields: never
+        Insert: {
+          access_key: string
+          cancelled?: boolean
+          company_id: string
+          counterpart_doc?: string | null
+          counterpart_name?: string | null
+          created_at?: string
+          id?: string
+          issue_date: string
+          issuer_crt?: number | null
+          kind: string
+          model: string
+          number?: string | null
+          organization_id: string
+          taxes?: NonNullable<Json>
+          total: number
+        }
+        Update: {
+          access_key?: string
+          cancelled?: boolean
+          company_id?: string
+          counterpart_doc?: string | null
+          counterpart_name?: string | null
+          created_at?: string
+          id?: string
+          issue_date?: string
+          issuer_crt?: number | null
+          kind?: string
+          model?: string
+          number?: string | null
+          organization_id?: string
+          taxes?: NonNullable<Json>
+          total?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invoices_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoices_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       organization_members: {
         Row: {
           created_at: string
@@ -242,6 +312,51 @@ export type Database = {
           subscription_status?: Database["public"]["Enums"]["subscription_status"]
         }
         Relationships: []
+      }
+      payment_methods: {
+        Row: {
+          card_brand: string | null
+          card_exp: string | null
+          card_last4: string | null
+          created_at: string
+          gateway_token: string | null
+          holder_name: string | null
+          method: Database["public"]["Enums"]["payment_method"]
+          organization_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          card_brand?: string | null
+          card_exp?: string | null
+          card_last4?: string | null
+          created_at?: string
+          gateway_token?: string | null
+          holder_name?: string | null
+          method: Database["public"]["Enums"]["payment_method"]
+          organization_id: string
+          updated_at?: string
+        }
+        Update: {
+          card_brand?: string | null
+          card_exp?: string | null
+          card_last4?: string | null
+          created_at?: string
+          gateway_token?: string | null
+          holder_name?: string | null
+          method?: Database["public"]["Enums"]["payment_method"]
+          organization_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_methods_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: true
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       profiles: {
         Row: {
@@ -313,6 +428,51 @@ export type Database = {
           },
         ]
       }
+      subscription_requests: {
+        Row: {
+          billing_cycle: Database["public"]["Enums"]["billing_cycle"] | null
+          created_at: string
+          id: string
+          kind: string
+          organization_id: string
+          plan_tier: Database["public"]["Enums"]["plan_tier"] | null
+          reason: string | null
+          requested_by: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          billing_cycle?: Database["public"]["Enums"]["billing_cycle"] | null
+          created_at?: string
+          id?: string
+          kind: string
+          organization_id: string
+          plan_tier?: Database["public"]["Enums"]["plan_tier"] | null
+          reason?: string | null
+          requested_by?: string
+          status?: string
+        }
+        Update: {
+          billing_cycle?: Database["public"]["Enums"]["billing_cycle"] | null
+          created_at?: string
+          id?: string
+          kind?: string
+          organization_id?: string
+          plan_tier?: Database["public"]["Enums"]["plan_tier"] | null
+          reason?: string | null
+          requested_by?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subscription_requests_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       tax_parameters: {
         Row: {
           cbs_ref_rate: number
@@ -361,6 +521,10 @@ export type Database = {
     }
     Functions: {
       can_add_company: { Args: { org: string }; Returns: boolean }
+      company_in_org: {
+        Args: { company: string; org: string }
+        Returns: boolean
+      }
       is_member: { Args: { org: string }; Returns: boolean }
       is_org_admin: { Args: { org: string }; Returns: boolean }
       org_has_tier: {
@@ -515,5 +679,6 @@ export const Constants = {
 } as const
 
 
-// Atalho usado em lib/data.ts (mantido fora do bloco gerado; recolocar ao regenerar os tipos)
+// Atalhos usados em lib/data.ts (mantidos fora do bloco gerado; recolocar ao regenerar os tipos)
 export type CompanyRow = Tables<'companies'>
+export type InvoiceRow = Tables<'invoices'>

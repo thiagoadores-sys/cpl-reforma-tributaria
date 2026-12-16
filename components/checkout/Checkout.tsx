@@ -21,7 +21,7 @@ const METODOS: { id: Metodo; rotulo: string }[] = [
 ]
 
 /** Campo com validação em tempo real (erro aparece após o primeiro toque). */
-function Campo({
+export function Campo({
   rotulo, valor, onChange, erro, tipo = 'text', autoComplete, inputMode, placeholder, ajuda,
 }: {
   rotulo: string; valor: string; onChange: (v: string) => void; erro?: string | false; tipo?: string
@@ -149,9 +149,19 @@ export function Checkout() {
         await new Promise((r) => setTimeout(r, 900))
       }
       const ativa = modoDemo && metodo !== 'boleto'
+      const cartaoUsado = metodo === 'credito' || metodo === 'debito'
       assinar(
         { tier, ciclo, status: ativa ? 'ativa' : 'pendente', metodo, desde: new Date().toISOString() },
-        { nome, email }
+        { nome, email },
+        // Só bandeira, final e validade: o número completo e o CVV nunca são guardados
+        {
+          metodo,
+          ...(cartaoUsado
+            ? { bandeira: bandeira(cartao.numero), final: soDigitos(cartao.numero).slice(-4), validade: cartao.validade, titular: cartao.nome.trim().toUpperCase() }
+            : {}),
+          atualizadoEm: new Date().toISOString(),
+        },
+        { documento: docDig, organizacao: razao || nome }
       )
       setEstado('concluido')
     } catch (e) {
