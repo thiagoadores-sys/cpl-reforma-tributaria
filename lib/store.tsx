@@ -131,6 +131,8 @@ interface Contexto extends Estado {
   restaurarPadroes: () => void
   carregarNotasEmpresa: (empresaId: string) => Promise<void>
   enviarNotas: (empresaId: string, lidos: { arquivo: string; lido: Lido }[]) => Promise<ResultadoEnvio>
+  /** Lote de vários clientes: cada um recebe as notas dele (já distribuídas pelo CNPJ) */
+  enviarNotasCarteira: (porCliente: Map<string, { arquivo: string; lido: Lido }[]>) => Promise<{ id: string; resultado: ResultadoEnvio }[]>
   atualizarEmpresa: (empresaId: string, dados: Partial<Empresa>) => Promise<void>
   salvarPerfil: (p: { nome: string; documento: string; organizacao: string }) => Promise<void>
   alterarSenha: (atual: string, nova: string) => Promise<void>
@@ -349,10 +351,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const enviarNotas = useCallback(
     async (empresaId: string, lidos: { arquivo: string; lido: Lido }[]) => {
-      const { todas, resultado } = mesclarNotas(estado.notas[empresaId] ?? [], lidos)
+      const existentes = estado.notas[empresaId] ?? (modoDemo ? [] : await carregarNotas(empresaId))
+      const { todas, resultado } = mesclarNotas(existentes, lidos)
       if (!modoDemo && estado.orgId) await salvarNotas(estado.orgId, empresaId, resultado.novas, resultado.canceladas)
       setEstado((e) => ({ ...e, notas: { ...e.notas, [empresaId]: todas } }))
       return resultado
+    },
+    [modoDemo, estado.orgId, estado.notas]
+  )
+
+  const enviarNotasCarteira = useCallback(
+    async (porCliente: Map<string, { arquivo: string; lido: Lido }[]>) => {
+      const saida: { id: string; resultado: ResultadoEnvio; todas: NotaFiscal[] }[] = []
+      for (const [id, lidos] of porCliente) {
+        // Com banco, parte das notas que o cliente já tem (para contar repetidas e aplicar cancelamentos)
+        const existentes = modoDemo ? (estado.notas[id] ?? []) : (estado.notas[id] ?? (await carregarNotas(id)))
+        const { todas, resultado } = mesclarNotas(existentes, lidos)
+        if (!modoDemo && estado.orgId) await salvarNotas(estado.orgId, id, resultado.novas, resultado.canceladas)
+        saida.push({ id, resultado, todas })
+      }
+      setEstado((e) => ({ ...e, notas: { ...e.notas, ...Object.fromEntries(saida.map((x) => [x.id, x.todas])) } }))
+      return saida.map(({ id, resultado }) => ({ id, resultado }))
     },
     [modoDemo, estado.orgId, estado.notas]
   )
@@ -484,6 +503,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       restaurarPadroes,
       carregarNotasEmpresa,
       enviarNotas,
+      enviarNotasCarteira,
       atualizarEmpresa,
       salvarPerfil,
       alterarSenha,
@@ -492,7 +512,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       pedirMudancaAssinatura,
       enviarLogo,
     }),
-    [estado, pronto, modoDemo, atualizar, setEntrada, setParams, selecionarEmpresa, adicionarEmpresas, atualizarBranding, entrar, sair, assinar, entrarComoAssinanteTeste, restaurarPadroes, carregarNotasEmpresa, enviarNotas, atualizarEmpresa, salvarPerfil, alterarSenha, alterarEmail, salvarPagamento, pedirMudancaAssinatura, enviarLogo]
+    [estado, pronto, modoDemo, atualizar, setEntrada, setParams, selecionarEmpresa, adicionarEmpresas, atualizarBranding, entrar, sair, assinar, entrarComoAssinanteTeste, restaurarPadroes, carregarNotasEmpresa, enviarNotas, enviarNotasCarteira, atualizarEmpresa, salvarPerfil, alterarSenha, alterarEmail, salvarPagamento, pedirMudancaAssinatura, enviarLogo]
   )
 
   return <Ctx.Provider value={valor}>{children}</Ctx.Provider>

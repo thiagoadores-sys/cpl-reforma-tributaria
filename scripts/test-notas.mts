@@ -51,3 +51,25 @@ assert.equal(so3.mesesCobertos, 3)
 assert.ok(Math.abs(so3.vendasAnualizadas - so3.vendas * 4) < 0.01)
 
 console.log(`Notas OK — ${lidos.length} arquivos em ${ms.toFixed(0)} ms · vendas 12m ${r.vendas.toFixed(2)} · compras 12m ${r.compras.toFixed(2)} · compras c/ crédito ${r.pctComprasComCredito!.toFixed(1)}%`)
+
+// ---------- Lote de todos os clientes de uma vez (separação pelo CNPJ) ----------
+const { distribuirNotas } = await import('../lib/notas/arquivos')
+const pacote = new Uint8Array(readFileSync(new URL('../public/exemplos/empresas-exemplo-completas.zip', import.meta.url)))
+const carteira = [
+  { id: 'distribuidora', cnpj: '62.602.041/0001-05' }, // notas-exemplo (com cancelamento e nota de outro CNPJ)
+  ...['31415926', '27182818', '16180339', '14142135', '17320508', '22360679', '26457513', '28284271', '30000001', '33166247'].map((raiz) => ({ id: raiz, cnpj: '' })),
+]
+// CNPJs das 10 empresas do pacote: raiz + 0001 + dígitos
+const dv = (b: string) => { const p = b.length === 12 ? [5,4,3,2,9,8,7,6,5,4,3,2] : [6,5,4,3,2,9,8,7,6,5,4,3,2]; const r = [...b].reduce((s, d, i) => s + Number(d) * p[i], 0) % 11; return r < 2 ? '0' : String(11 - r) }
+for (const c of carteira.slice(1)) { const b = `${c.id}0001`; c.cnpj = b + dv(b) + dv(b + dv(b)) }
+const jz = { jszip: async () => JSZip as unknown as JSZipLike }
+const dist = await distribuirNotas([{ nome: 'pacote.zip', bytes: pacote }, { nome: 'notas-exemplo.zip', bytes: zip }], carteira, jz)
+for (const c of carteira.slice(1)) assert.equal(dist.porCliente.get(c.id)!.filter((x) => x.lido.tipo === 'nota').length, 84, `84 notas para ${c.id}`)
+const dDistrib = dist.porCliente.get('distribuidora')!
+assert.equal(dDistrib.filter((x) => x.lido.tipo === 'nota').length, 160)
+assert.equal(dist.semCliente.reduce((s, g) => s + g.arquivos, 0), 1, 'a nota de outro CNPJ fica sem cliente')
+const mDistrib = mesclarNotas([], dDistrib)
+assert.equal(mDistrib.resultado.canceladas.length, 1, 'cancelamento aplicado no cliente certo')
+const mOutro = mesclarNotas([], dist.porCliente.get('31415926')!)
+assert.equal(mOutro.resultado.canceladas.length, 0, 'cancelamento de outro cliente não afeta este')
+console.log(`Lote de todos os clientes OK — ${dist.porCliente.size} clientes, ${dist.semCliente.length} grupo(s) sem cliente`)

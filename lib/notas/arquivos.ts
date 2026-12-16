@@ -3,7 +3,7 @@
  * Tudo acontece no navegador: os XML não são enviados ao servidor, só o resumo das notas.
  */
 import type { Dependencias } from '../documentos/leitores'
-import { lerXml, type Lido } from './nfe'
+import { lerXml, partesDoXml, type Lido } from './nfe'
 
 const ignorar = (n: string) => /(^|\/)(__MACOSX|\.DS_Store|Thumbs\.db)/i.test(n)
 const decod = new TextDecoder('utf-8')
@@ -40,4 +40,76 @@ export async function lerArquivosDeNotas(
 
   for (const e of entradas) await abrir(e.nome, e.bytes, 0)
   return saida
+}
+
+export interface Distribuicao {
+  /** Notas (e cancelamentos) de cada cliente da carteira, já lidas do ponto de vista dele */
+  porCliente: Map<string, { arquivo: string; lido: Lido }[]>
+  /** Notas que não são de nenhum cliente da carteira, agrupadas por CNPJ do emitente/destinatário */
+  semCliente: { docs: string[]; arquivos: number }[]
+  cancelamentos: number
+  ignorados: { arquivo: string; motivo: string }[]
+}
+
+/**
+ * Lote de notas de vários clientes de uma vez: cada nota vai para o cliente cujo CNPJ é emitente
+ * ou destinatário (se os dois forem clientes, entra nos dois: venda para um, compra para o outro).
+ * Cancelamentos são entregues a todos; a junção só aplica onde a nota existir.
+ */
+export async function distribuirNotas(
+  entradas: { nome: string; bytes: Uint8Array }[],
+  clientes: { id: string; cnpj: string }[],
+  deps: Pick<Dependencias, 'jszip'>
+): Promise<Distribuicao> {
+  const porCnpj = new Map(clientes.map((c) => [c.cnpj.replace(/\D/g, ''), c.id]))
+  const r: Distribuicao = { porCliente: new Map(), semCliente: [], cancelamentos: 0, ignorados: [] }
+  const sem = new Map<string, { docs: string[]; arquivos: number }>()
+  const eventos: { arquivo: string; lido: Lido }[] = []
+  const add = (id: string, item: { arquivo: string; lido: Lido }) => r.porCliente.set(id, [...(r.porCliente.get(id) ?? []), item])
+
+  async function abrir(nome: string, bytes: Uint8Array, nivel: number) {
+    if (/\.xml$/i.test(nome)) {
+      const xml = textoDoXml(bytes)
+      const partes = partesDoXml(xml)
+      if (partes.tipo === 'cancelamento') {
+        r.cancelamentos++
+        eventos.push({ arquivo: nome, lido: { tipo: 'cancelamento', chave: partes.chave } })
+      } else if (partes.tipo === 'outro') {
+        const lido = lerXml(xml, '')
+        r.ignorados.push({ arquivo: nome, motivo: lido.tipo === 'ignorado' ? lido.motivo : 'Não é uma nota fiscal reconhecida.' })
+      } else {
+        const ids = [...new Set(partes.docs.map((d) => porCnpj.get(d)).filter((x): x is string => Boolean(x)))]
+        if (!ids.length) {
+          const k = partes.docs.join('|')
+          const g = sem.get(k) ?? { docs: partes.docs, arquivos: 0 }
+          g.arquivos++
+          sem.set(k, g)
+        }
+        for (const id of ids) {
+          const cnpj = clientes.find((c) => c.id === id)!.cnpj
+          add(id, { arquivo: nome, lido: lerXml(xml, cnpj) })
+        }
+      }
+    } else if (/\.zip$/i.test(nome) && nivel < 3) {
+      const JSZip = await deps.jszip()
+      const zip = await JSZip.loadAsync(bytes)
+      for (const f of Object.values(zip.files)) {
+        if (f.dir || ignorar(f.name)) continue
+        await abrir(f.name, await f.async('uint8array'), nivel + 1)
+      }
+    } else {
+      r.ignorados.push({ arquivo: nome, motivo: /\.pdf$/i.test(nome) ? 'PDF (DANFE) não traz os dados completos: envie o XML.' : 'Formato não aceito (use .xml ou .zip).' })
+    }
+  }
+  for (const e of entradas) await abrir(e.nome, e.bytes, 0)
+  // Cancelamentos: vão para todos os clientes que receberam notas (a junção ignora quando a nota não é dele)
+  // Também vai para o emitente da nota cancelada (CNPJ nas posições 7–20 da chave), mesmo sem notas novas dele neste lote
+  for (const ev of eventos) {
+    if (ev.lido.tipo !== 'cancelamento') continue
+    const emitente = porCnpj.get(ev.lido.chave.slice(6, 20))
+    if (emitente && !r.porCliente.has(emitente)) r.porCliente.set(emitente, [])
+  }
+  for (const id of r.porCliente.keys()) for (const ev of eventos) add(id, ev)
+  r.semCliente = [...sem.values()].sort((a, b) => b.arquivos - a.arquivos)
+  return r
 }

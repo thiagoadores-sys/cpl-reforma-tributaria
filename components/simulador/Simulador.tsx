@@ -86,6 +86,16 @@ function SimuladorAssinante() {
             ))}
           </div>
           <p className="-mt-3 text-xs text-suave">{r.aliquotas.descricao} CBS {fmtPct(r.aliquotas.cbs, 2)} · IBS {fmtPct(r.aliquotas.ibs, 2)}</p>
+          {e.regime === 'mei' && (
+            <div role="note" className="rounded-xl border border-teal/40 bg-teal/5 p-3 text-sm">
+              <p className="font-semibold text-teal">Por que os valores não mudam de um ano para o outro?</p>
+              <p className="mt-1 text-suave">
+                O MEI continua pagando um valor fixo por mês no DAS-MEI (SIMEI), que já inclui CBS e IBS (LC 214/2025). Por isso a carga
+                fica igual de 2026 a 2033. Para o MEI, o que a reforma muda é outra coisa: clientes empresas só aproveitam crédito limitado ao
+                que o MEI recolhe, e passar do limite de R$ 81 mil por ano leva ao Simples Nacional, onde a carga muda ano a ano.
+              </p>
+            </div>
+          )}
 
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <Kpi rotulo="Carga atual (antes da reforma)" valor={fmtBRL(sim.cargaAtual.total)} detalhe={`${fmtPct(sim.cargaAtual.pct, 2)} do faturamento`} />

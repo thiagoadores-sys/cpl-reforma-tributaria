@@ -198,7 +198,8 @@ function Pendentes() {
   )
 }
 
-export function Importacao() {
+/** aoConcluir: o que fazer depois de importar (padrão: abrir o simulador com a primeira empresa). */
+export function Importacao({ aoConcluir }: { aoConcluir?: (qtd: number) => void } = {}) {
   const { empresas, adicionarEmpresas } = useApp()
   const [aba, setAba] = useState<'documentos' | 'planilha'>('documentos')
   const router = useRouter()
@@ -221,18 +222,19 @@ export function Importacao() {
             cnpjsExistentes={empresas.map((e) => e.cnpj)}
             onConfirmar={async (lista) => {
               await adicionarEmpresas(lista, 'documentos')
-              router.push('/simulador')
+              if (aoConcluir) aoConcluir(lista.length)
+              else router.push('/simulador')
             }}
           />
         ) : (
-          <ImportacaoPlanilha />
+          <ImportacaoPlanilha aoConcluir={aoConcluir} />
         )}
       </div>
     </section>
   )
 }
 
-function ImportacaoPlanilha() {
+function ImportacaoPlanilha({ aoConcluir }: { aoConcluir?: (qtd: number) => void }) {
   const { empresas, adicionarEmpresas } = useApp()
   const router = useRouter()
   const input = useRef<HTMLInputElement>(null)
@@ -269,8 +271,9 @@ function ImportacaoPlanilha() {
     setSalvando(true)
     try {
       await adicionarEmpresas(validas.map((l) => l.empresa!))
-      setMsg(`${validas.length} empresa(s) adicionada(s). A primeira já está selecionada no simulador.`)
       setRes(null)
+      if (aoConcluir) return aoConcluir(validas.length)
+      setMsg(`${validas.length} empresa(s) adicionada(s). A primeira já está selecionada no simulador.`)
     } catch (e) {
       setMsg(`Erro ao salvar: ${(e as Error).message}`)
     } finally {

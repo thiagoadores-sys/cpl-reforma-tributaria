@@ -1,12 +1,14 @@
 'use client'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Importacao } from '@/components/Carteira'
 import { EnviarNotas } from '@/components/cliente/FichaCliente'
 import { ImportarDocumentos } from '@/components/ImportarDocumentos'
 import { SomenteAssinantes } from '@/components/SomenteAssinantes'
 import { paraInput } from '@/lib/companies'
+import { depsNavegador } from '@/lib/documentos/navegador'
+import { distribuirNotas } from '@/lib/notas/arquivos'
 import { temAcesso } from '@/lib/plans'
 import { useApp } from '@/lib/store'
 import { mascaraDocumento } from '@/lib/validators'
@@ -41,6 +43,7 @@ export function CentralImportacao() {
   const { pronto, assinante, tier } = useApp()
   const router = useRouter()
   const [aba, setAba] = useState<Aba>('documentos')
+  const [aviso, setAviso] = useState('')
   const pro = tier === 'pro'
   const liberado = temAcesso(tier, 'intermediaria')
 
@@ -80,7 +83,10 @@ export function CentralImportacao() {
                 type="button"
                 role="tab"
                 aria-selected={aba === id}
-                onClick={() => setAba(id)}
+                onClick={() => {
+                  setAviso('')
+                  setAba(id)
+                }}
                 className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${aba === id ? 'bg-teal text-navy' : 'text-suave hover:text-texto'}`}
               >
                 {rot}
@@ -88,7 +94,28 @@ export function CentralImportacao() {
             ))}
           </div>
         )}
-        <div className="mt-4">{pro ? aba === 'documentos' ? <Importacao /> : <NotasPorCliente /> : <ImportarMinhaEmpresa />}</div>
+        <div className="mt-4">
+          {aviso && <p role="status" className="mb-4 rounded-xl border border-sucesso/40 p-3 text-sm text-sucesso">{aviso}</p>}
+          {pro ? (
+            aba === 'documentos' ? (
+              <Importacao
+                aoConcluir={(qtd) => {
+                  setAviso(`${qtd} cliente(s) importado(s) para a carteira. Agora, se quiser, envie as notas fiscais deles — de todos de uma vez.`)
+                  setAba('notas')
+                }}
+              />
+            ) : (
+              <NotasFiscais
+                voltar={() => {
+                  setAviso('')
+                  setAba('documentos')
+                }}
+              />
+            )
+          ) : (
+            <ImportarMinhaEmpresa />
+          )}
+        </div>
       </section>
     </div>
   )
@@ -154,19 +181,191 @@ function DocumentosNecessarios({ pro }: { pro: boolean }) {
   )
 }
 
-/** PRO: escolhe o cliente e envia as notas dele. */
-function NotasPorCliente() {
+/** PRO: notas de todos os clientes de uma vez (separadas pelo CNPJ) ou de um cliente só. */
+function NotasFiscais({ voltar }: { voltar: () => void }) {
+  const { empresas } = useApp()
+  const [modo, setModo] = useState<'todos' | 'um'>('todos')
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <fieldset className="flex flex-wrap gap-2">
+          <legend className="sr-only">Para quem são as notas</legend>
+          {(
+            [
+              ['todos', 'Todos os clientes', 'o sistema separa cada nota pelo CNPJ'],
+              ['um', 'Um cliente', 'escolha o cliente'],
+            ] as const
+          ).map(([id, rot, dica]) => (
+            <label key={id} className={`cursor-pointer rounded-xl border px-4 py-2.5 text-sm ${modo === id ? 'border-teal bg-teal/10' : 'border-borda hover:border-teal/50'}`}>
+              <input type="radio" name="modo-notas" value={id} checked={modo === id} onChange={() => setModo(id)} className="sr-only" />
+              <span className={`block font-semibold ${modo === id ? 'text-teal' : ''}`}>{rot}</span>
+              <span className="text-xs text-suave">{dica}</span>
+            </label>
+          ))}
+        </fieldset>
+        <button type="button" className="btn-secundario" onClick={voltar}>← Voltar para enviar clientes</button>
+      </div>
+      {!empresas.length ? (
+        <p className="text-sm text-suave">
+          Cadastre ou importe clientes primeiro. As notas são sempre vinculadas a um cliente da carteira.{' '}
+          <button type="button" className="text-teal hover:underline" onClick={voltar}>Enviar clientes</button>
+        </p>
+      ) : modo === 'todos' ? (
+        <NotasDeTodos voltar={voltar} />
+      ) : (
+        <NotasDeUm />
+      )}
+    </div>
+  )
+}
+
+function NotasDeTodos({ voltar }: { voltar: () => void }) {
+  const { empresas, enviarNotasCarteira } = useApp()
+  const entrada = useRef<HTMLInputElement>(null)
+  const [arrastando, setArrastando] = useState(false)
+  const [lendo, setLendo] = useState(false)
+  const [erro, setErro] = useState('')
+  const [res, setRes] = useState<{
+    clientes: { id: string; nome: string; novas: number; repetidas: number; canceladas: number }[]
+    semCliente: { docs: string[]; arquivos: number }[]
+    ignorados: { arquivo: string; motivo: string }[]
+    cancelSemNota: number
+  } | null>(null)
+
+  async function processar(arquivos: FileList | File[]) {
+    const lista = [...arquivos]
+    if (!lista.length) return
+    setLendo(true)
+    setErro('')
+    setRes(null)
+    try {
+      const brutos = await Promise.all(lista.map(async (f) => ({ nome: f.name, bytes: new Uint8Array(await f.arrayBuffer()) })))
+      const dist = await distribuirNotas(brutos, empresas.map((e) => ({ id: e.id, cnpj: e.cnpj })), depsNavegador)
+      const enviados = await enviarNotasCarteira(dist.porCliente)
+      const aplicadas = new Set(enviados.flatMap((x) => x.resultado.canceladas))
+      const ignoradosLeitura = enviados.flatMap((x) => x.resultado.ignorados).filter((i) => !/outro CNPJ/.test(i.motivo))
+      setRes({
+        clientes: enviados
+          .map(({ id, resultado }) => ({
+            id,
+            nome: empresas.find((e) => e.id === id)?.razaoSocial ?? id,
+            novas: resultado.novas.length,
+            repetidas: resultado.repetidas,
+            canceladas: resultado.canceladas.length,
+          }))
+          .filter((c) => c.novas + c.repetidas + c.canceladas > 0)
+          .sort((a, b) => b.novas - a.novas),
+        semCliente: dist.semCliente,
+        ignorados: [...dist.ignorados, ...ignoradosLeitura],
+        cancelSemNota: Math.max(0, dist.cancelamentos - aplicadas.size),
+      })
+    } catch {
+      setErro('Não foi possível ler ou salvar as notas. Confira se são XML de notas fiscais ou ZIPs com eles.')
+    } finally {
+      setLendo(false)
+      if (entrada.current) entrada.current.value = ''
+    }
+  }
+
+  const total = res?.clientes.reduce((s, c) => s + c.novas, 0) ?? 0
+  return (
+    <div>
+      <div
+        className={`rounded-2xl border border-dashed p-6 text-center ${arrastando ? 'border-teal bg-teal/5' : 'border-borda'}`}
+        onDragOver={(e) => {
+          e.preventDefault()
+          setArrastando(true)
+        }}
+        onDragLeave={() => setArrastando(false)}
+        onDrop={(e) => {
+          e.preventDefault()
+          setArrastando(false)
+          processar(e.dataTransfer.files)
+        }}
+      >
+        <p className="font-semibold">Arraste as notas de todos os clientes aqui</p>
+        <p className="mx-auto mt-1 max-w-xl text-sm text-suave">
+          XML soltos, ZIPs ou ZIPs de ZIPs (um por cliente). Cada nota vai para o cliente cujo CNPJ é emitente ou destinatário; notas repetidas
+          são ignoradas e cancelamentos são aplicados.
+        </p>
+        <label className="btn-primario mt-4 cursor-pointer">
+          {lendo ? 'Lendo e separando as notas…' : 'Escolher arquivos'}
+          <input
+            ref={entrada}
+            type="file"
+            multiple
+            accept=".xml,.zip,text/xml,application/xml,application/zip"
+            className="sr-only"
+            disabled={lendo}
+            aria-label="Notas fiscais de todos os clientes"
+            onChange={(e) => e.target.files && processar(e.target.files)}
+          />
+        </label>
+      </div>
+      <div aria-live="polite" className="mt-4 space-y-3 text-sm">
+        {erro && <p className="text-erro">{erro}</p>}
+        {res && (
+          <>
+            <p className="font-semibold">
+              {total > 0 ? `${total.toLocaleString('pt-BR')} notas novas em ${res.clientes.filter((c) => c.novas).length} cliente(s).` : 'Nenhuma nota nova.'}
+            </p>
+            {res.clientes.length > 0 && (
+              <div className="overflow-x-auto">
+                <table className="tabela min-w-[560px]">
+                  <thead><tr><th>Cliente</th><th>Novas</th><th>Já estavam</th><th>Canceladas</th><th><span className="sr-only">Ficha</span></th></tr></thead>
+                  <tbody>
+                    {res.clientes.map((c) => (
+                      <tr key={c.id}>
+                        <td>{c.nome}</td>
+                        <td>{c.novas}</td>
+                        <td className="text-suave">{c.repetidas}</td>
+                        <td className="text-suave">{c.canceladas}</td>
+                        <td><Link href={`/carteira/cliente?id=${encodeURIComponent(c.id)}`} className="text-teal hover:underline">Abrir ficha</Link></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {res.semCliente.length > 0 && (
+              <div className="rounded-xl border border-alerta/40 p-3">
+                <p className="font-semibold text-alerta">
+                  {res.semCliente.reduce((s, g) => s + g.arquivos, 0)} nota(s) não são de nenhum cliente da carteira
+                </p>
+                <p className="text-xs text-suave">
+                  Cadastre o cliente e envie de novo (as que já entraram não duplicam).{' '}
+                  <button type="button" className="text-teal hover:underline" onClick={voltar}>Enviar clientes</button>
+                </p>
+                <ul className="mt-1 space-y-0.5 text-xs text-suave">
+                  {res.semCliente.slice(0, 8).map((g) => (
+                    <li key={g.docs.join('|')}>{g.docs.map(mascaraDocumento).join(' ↔ ')} · {g.arquivos} nota(s)</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {res.cancelSemNota > 0 && <p className="text-xs text-suave">{res.cancelSemNota} cancelamento(s) de notas que não estão na carteira.</p>}
+            {res.ignorados.length > 0 && (
+              <details>
+                <summary className="cursor-pointer text-alerta">{res.ignorados.length} arquivo(s) não aproveitado(s)</summary>
+                <ul className="mt-1 space-y-0.5 text-xs text-suave">
+                  {res.ignorados.slice(0, 50).map((i, k) => (
+                    <li key={k}><span className="text-texto">{i.arquivo.split('/').pop()}</span>: {i.motivo}</li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function NotasDeUm() {
   const { empresas } = useApp()
   const ordenadas = useMemo(() => [...empresas].sort((a, b) => a.razaoSocial.localeCompare(b.razaoSocial, 'pt-BR')), [empresas])
   const [id, setId] = useState('')
   const emp = ordenadas.find((e) => e.id === id)
-  if (!ordenadas.length) {
-    return (
-      <p className="text-sm text-suave">
-        Cadastre ou importe clientes primeiro (aba “Clientes”). As notas são sempre vinculadas a um cliente da carteira.
-      </p>
-    )
-  }
   return (
     <div className="space-y-4">
       <div className="max-w-xl">

@@ -195,6 +195,28 @@ function lerNFSeNacional(xml: string, cliente: string): Lido {
   }
 }
 
+/**
+ * CNPJs/CPFs envolvidos numa nota (emitente e destinatário/tomador), sem decidir venda ou compra.
+ * Usado para distribuir um lote de notas entre os clientes da carteira.
+ */
+export function partesDoXml(xml: string): { tipo: 'nota'; docs: string[] } | { tipo: 'cancelamento'; chave: string } | { tipo: 'outro' } {
+  const conteudo = xml.replace(/^\uFEFF/, '')
+  if (/<(?:\w+:)?infEvento\b/.test(conteudo)) {
+    const chave = texto(conteudo, 'chNFe').replace(/\D/g, '')
+    return texto(conteudo, 'tpEvento') === '110111' && chave.length === 44 ? { tipo: 'cancelamento', chave } : { tipo: 'outro' }
+  }
+  if (/<(?:\w+:)?infNFe\b/.test(conteudo)) {
+    const inf = bloco(conteudo, 'infNFe')
+    return { tipo: 'nota', docs: [doc(bloco(inf, 'emit')), doc(bloco(inf, 'dest'))].filter(Boolean) }
+  }
+  if (/<(?:\w+:)?infNFSe\b/.test(conteudo)) {
+    const inf = bloco(conteudo, 'infNFSe')
+    const dps = bloco(conteudo, 'infDPS')
+    return { tipo: 'nota', docs: [doc(bloco(inf, 'emit')), doc(bloco(dps, 'prest')), doc(bloco(dps, 'toma'))].filter(Boolean) }
+  }
+  return { tipo: 'outro' }
+}
+
 // ---------- junção com o que já existe ----------
 export interface ResultadoEnvio {
   novas: NotaFiscal[]
