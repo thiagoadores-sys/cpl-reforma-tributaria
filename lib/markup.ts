@@ -25,12 +25,14 @@ export interface LinhaPreco {
   valido: boolean
 }
 
-function linha(custo: number, despesasPct: number, margemPct: number, porDentroPct: number, foraCbs: number, foraIbs: number, foraIs: number, creditoSobreBasePct: number, creditoCbsIbs: boolean): LinhaPreco {
+function linha(custo: number, despesasPct: number, margemPct: number, porDentroPct: number, foraCbs: number, foraIbs: number, foraIs: number, creditoSobreBasePct: number, creditoCbsIbs: boolean, excluiDaBasePct = 0): LinhaPreco {
   const soma = despesasPct + margemPct + porDentroPct
   const valido = soma < 100
   const precoBase = valido ? custo / (1 - soma / 100) : 0
-  const cbs = precoBase * (foraCbs / 100)
-  const ibs = precoBase * (foraIbs / 100)
+  // CBS/IBS incidem sobre o preço sem o ICMS/ISS/PIS-Cofins destacados
+  const baseFora = precoBase * (1 - excluiDaBasePct / 100)
+  const cbs = baseFora * (foraCbs / 100)
+  const ibs = baseFora * (foraIbs / 100)
   const is = precoBase * (foraIs / 100)
   const porDentro = precoBase * (porDentroPct / 100)
   const precoFinal = precoBase + cbs + ibs + is
@@ -82,6 +84,6 @@ export function formarPreco(e: EmpresaInput, p: TaxParams, ano: Ano, custo: numb
   const foraIs = e.isAplicavel && ano >= 2027 ? p.isRef : 0
   // Simples no DAS: o cliente credita só a parte de CBS/IBS embutida no DAS
   const creditoDas = e.regime === 'simples' && !regular ? (r.creditoTransferidoCliente / f) * 100 : 0
-  const futuro = linha(custo, despesasPct, margemPct, dentroAno, foraCbs, foraIbs, foraIs, creditoAno + creditoDas, regular)
+  const futuro = linha(custo, despesasPct, margemPct, dentroAno, foraCbs, foraIbs, foraIs, creditoAno + creditoDas, regular, geral ? dentroAno - (a.ipiAtivo ? s.ipi : 0) : 0)
   return { hoje, futuro, ano }
 }

@@ -12,6 +12,7 @@ import {
 import { categoriaCliente } from '@/lib/categoria'
 import { OpcoesClientes } from '@/components/OpcoesClientes'
 import { ComparadorRegimes } from '@/components/regimes/ComparadorRegimes'
+import { ConferenciaOficial } from '@/components/conferencia/ConferenciaOficial'
 import { MargemRepasse, Markup, Parametros, SimplesHibrido, SplitPayment } from './Avancados'
 import { Deslizante, Kpi, Secao } from './Campos'
 import { textoPendencia } from '@/lib/documentos/extracao'
@@ -247,6 +248,10 @@ function SimuladorAssinante() {
 
           <Bloqueado minimo="intermediaria" titulo="Comparação de regimes">
             <ComparadorRegimes e={e} p={p} anoInicial={ano} />
+          </Bloqueado>
+
+          <Bloqueado minimo="intermediaria" titulo="Conferência oficial">
+            <ConferenciaOficial e={e} p={p} anoInicial={ano} />
           </Bloqueado>
 
           <Bloqueado minimo="pro" titulo="Simples Híbrido e split payment">

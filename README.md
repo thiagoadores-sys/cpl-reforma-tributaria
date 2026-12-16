@@ -141,3 +141,14 @@ Siga a skill **deploy-github-vercel-supabase**: repositório no GitHub, projeto 
 ## Formação de preço
 
 O markup do simulador separa tributos **por dentro** (ICMS, ISS, PIS/Cofins, DAS; alíquotas cheias) e **por fora** (CBS, IBS e Imposto Seletivo, a partir de 2027) e mostra o preço final ao cliente, os tributos no preço e o custo efetivo para o cliente empresa (preço − crédito).
+
+## Conferência com a calculadora oficial
+
+- O motor exclui da base de CBS/IBS o ICMS e o ISS que ainda restam na transição (e PIS/Cofins em 2026), como a Calculadora de Tributos da Receita.
+- No simulador, "Conferência com a calculadora oficial da Receita" envia uma venda de exemplo (sem dados do cliente) para `POST /calculadora/base-calculo/cbs-ibs-mercadorias` pela rota `POST /api/conferencia-oficial` e compara a base de cálculo.
+- Padrão: API pública do piloto (`https://piloto-cbs.tributos.gov.br/servico/calculadora-consumo/api`). Para usar a versão offline (código aberto da Receita, em Docker) num servidor próprio, defina `RFB_CALCULADORA_URL` (ex.: `http://servidor:8080/api`).
+- **Não testado contra a API real** neste ambiente (sem internet): validar no primeiro uso; se a resposta não trouxer a base, ajustar `acharBase` conforme a documentação da versão.
+
+## Relatório
+
+Documento de diagnóstico em 8 seções (sumário executivo gerado pelos números, perfil do cliente, evolução da carga, comparação de regimes, preço e margem, split payment, pontos de atenção e próximos passos, premissas), capa com a marca do escritório e campos de assinatura. Imprime em A4 com as cores da marca.

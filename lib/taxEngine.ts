@@ -327,8 +327,11 @@ export function simularAno(e: EmpresaInput, p: TaxParams, ano: Ano, atual?: Comp
     c.icms = base.icms * a.fatorIcmsIss
     c.iss = base.iss * a.fatorIcmsIss
     if (!a.anoTeste) {
-      debito = e.faturamento * taxaPlena * fatorReducao
-      credito = e.compras * taxaPlena * aprov
+      // Base de CBS/IBS sem o ICMS e o ISS que ainda restam na transição (LC 214/2025; mesma regra da calculadora oficial)
+      const baseVendas = Math.max(0, e.faturamento - c.icms - c.iss)
+      const baseCompras = e.compras * (1 - (s.icms / 100) * a.fatorIcmsIss)
+      debito = baseVendas * taxaPlena * fatorReducao
+      credito = baseCompras * taxaPlena * aprov
       c.cbs = ((debito - credito) * a.cbs) / (a.cbs + a.ibs || 1)
       c.ibs = debito - credito - c.cbs
       creditoCliente = debito
@@ -491,6 +494,11 @@ export interface MarkupInput {
   despesasPct: number
   margemDesejadaPct: number
   cargaPct: number
+}
+
+/** Base de cálculo de CBS/IBS de uma venda: valor menos ICMS, ISS e PIS/Cofins destacados (LC 214/2025, art. 12). */
+export function baseCbsIbs(valor: number, icms: number, iss: number, pisCofins: number) {
+  return Math.max(0, valor - icms - iss - pisCofins)
 }
 
 export function calcularMarkup(m: MarkupInput) {
