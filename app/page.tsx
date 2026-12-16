@@ -1,5 +1,6 @@
 import Image from 'next/image'
 import Link from 'next/link'
+import { AreaPublica } from '@/components/AreaPublica'
 import { PricingTable } from '@/components/PricingTable'
 
 const CRONOGRAMA = [
@@ -26,7 +27,7 @@ const DEPOIMENTOS: { texto: string; autor: string; cargo: string }[] = []
 
 export default function Home() {
   return (
-    <>
+    <AreaPublica>
       <section className="relative overflow-hidden border-b border-borda">
         <div aria-hidden="true" className="pointer-events-none absolute -right-40 -top-40 h-[520px] w-[520px] rounded-full border-[56px] border-teal/10" />
         <div className="container-cpl grid items-center gap-10 py-16 md:py-24 lg:grid-cols-[1.2fr_1fr]">
@@ -115,6 +116,6 @@ export default function Home() {
           <Link href="/simulador" className="btn-primario px-6 py-3">Ver a demonstração</Link>
         </div>
       </section>
-    </>
+    </AreaPublica>
   )
 }

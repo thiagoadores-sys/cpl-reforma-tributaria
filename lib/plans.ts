@@ -64,6 +64,9 @@ export const ORDEM: PlanTier[] = ['basica', 'intermediaria', 'pro']
 export const nivel = (t: PlanTier) => ORDEM.indexOf(t)
 export const temAcesso = (atual: PlanTier, minimo: PlanTier) => nivel(atual) >= nivel(minimo)
 
+/** Tela inicial do assinante logado: escritório (PRO) cai na carteira; os demais, no simulador. */
+export const inicioDoAssinante = (tier: PlanTier) => (tier === 'pro' ? '/carteira' : '/simulador')
+
 export function preco(tier: PlanTier, ciclo: Ciclo) {
   const p = PLANOS[tier]
   const cheioAno = p.precoMensal * 12

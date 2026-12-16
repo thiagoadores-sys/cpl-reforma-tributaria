@@ -5,12 +5,16 @@ import { PLANOS, temAcesso, type PlanTier } from '@/lib/plans'
 import { useApp } from '@/lib/store'
 
 /**
- * Gatilho de upgrade: mostra o recurso borrado e inacessível quando o plano não cobre.
- * (A proteção real dos dados fica no RLS; aqui é a experiência comercial.)
+ * Recurso fora do plano do assinante: não aparece no sistema (sem oferta de upgrade dentro do app).
+ * A versão com o recurso borrado e o botão de upgrade fica guardada em `mostrarOferta`, desligada.
+ * (A proteção real dos dados fica no RLS.)
  */
+const mostrarOferta = false
+
 export function Bloqueado({ minimo, titulo, children }: { minimo: PlanTier; titulo: string; children: ReactNode }) {
   const { tier } = useApp()
   if (temAcesso(tier, minimo)) return <>{children}</>
+  if (!mostrarOferta) return null
   return (
     <div className="relative overflow-hidden rounded-2xl">
       <div aria-hidden="true" inert className="pointer-events-none select-none blur-[5px] saturate-50">

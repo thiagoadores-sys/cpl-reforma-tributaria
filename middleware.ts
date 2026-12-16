@@ -22,7 +22,20 @@ export async function middleware(request: NextRequest) {
       },
     },
   })
-  await supabase.auth.getUser()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+
+  if (user && request.nextUrl.pathname === '/') {
+    const { data: org } = await supabase.from('organizations').select('plan_tier, subscription_status').limit(1).maybeSingle()
+    if (org?.subscription_status === 'ativa') {
+      const destino = request.nextUrl.clone()
+      destino.pathname = org.plan_tier === 'pro' ? '/carteira' : '/simulador'
+      const redirecionar = NextResponse.redirect(destino)
+      response.cookies.getAll().forEach((c) => redirecionar.cookies.set(c))
+      return redirecionar
+    }
+  }
   return response
 }
 

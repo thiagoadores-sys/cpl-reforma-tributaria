@@ -1,6 +1,6 @@
 'use client'
 import { useRouter } from 'next/navigation'
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Bloqueado } from '@/components/Bloqueado'
 import { ImportarDocumentos, PedirDocumentos } from '@/components/ImportarDocumentos'
 import { mensagemPedido } from '@/lib/documentos/extracao'
@@ -14,8 +14,14 @@ import { REGIMES, SETORES, fmtBRL, fmtPct, simularAno, type Regime } from '@/lib
 import { mascaraDocumento } from '@/lib/validators'
 
 export function Carteira() {
-  const { assinante, pronto } = useApp()
-  if (!pronto) return null
+  const { assinante, pronto, tier } = useApp()
+  const router = useRouter()
+  const foraDoPlano = pronto && assinante && tier !== 'pro'
+  // A carteira é do plano PRO; assinante dos demais planos vai para o simulador.
+  useEffect(() => {
+    if (foraDoPlano) router.replace('/simulador')
+  }, [foraDoPlano, router])
+  if (!pronto || foraDoPlano) return null
   if (!assinante) {
     return <SomenteAssinantes titulo="Carteira de clientes" descricao="Gestão multi-CNPJ e importação em lote ficam na área do assinante do plano PRO." />
   }

@@ -2,16 +2,21 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useState } from 'react'
-import { PLANOS } from '@/lib/plans'
+import { PLANOS, inicioDoAssinante, type PlanTier } from '@/lib/plans'
 import { useApp } from '@/lib/store'
 import { LoginModal } from './LoginModal'
 import { Marca } from './Marca'
 
-const LINKS = [
-  { href: '/simulador', rotulo: 'Simulador' },
-  { href: '/carteira', rotulo: 'Carteira PRO' },
-  { href: '/relatorio', rotulo: 'Relatório' },
+// Visitante: página de vendas. Assinante: só as telas do sistema que o plano cobre.
+const LINKS_PUBLICOS = [
+  { href: '/simulador', rotulo: 'Demonstração' },
   { href: '/#planos', rotulo: 'Planos' },
+]
+
+const linksDoSistema = (tier: PlanTier) => [
+  ...(tier === 'pro' ? [{ href: '/carteira', rotulo: 'Carteira de clientes' }] : []),
+  { href: '/simulador', rotulo: 'Simulador' },
+  { href: '/relatorio', rotulo: 'Relatório' },
 ]
 
 export function Header() {
@@ -19,11 +24,12 @@ export function Header() {
   const [loginAberto, setLoginAberto] = useState(false)
   const [menu, setMenu] = useState(false)
   const caminho = usePathname()
+  const LINKS = pronto && assinante ? linksDoSistema(tier) : LINKS_PUBLICOS
 
   return (
     <header className="no-print sticky top-0 z-40 border-b border-borda bg-fundo/90 backdrop-blur">
       <div className="container-cpl flex h-16 items-center justify-between gap-4">
-        <Marca />
+        <Marca href={pronto && assinante ? inicioDoAssinante(tier) : '/'} />
         <nav aria-label="Principal" className="hidden items-center gap-1 md:flex">
           {LINKS.map((l) => (
             <Link
