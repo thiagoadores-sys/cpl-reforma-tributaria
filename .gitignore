@@ -8,3 +8,7 @@ supabase/.temp
 *.tsbuildinfo
 next-env.d.ts
 .DS_Store
+
+# Python
+__pycache__/
+*.pyc
