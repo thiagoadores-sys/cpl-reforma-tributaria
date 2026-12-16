@@ -2,7 +2,7 @@
 /** Acesso ao Supabase (só é usado quando as variáveis de ambiente estão configuradas). */
 import type { Empresa } from './companies'
 import type { Pendencia } from './documentos/extracao'
-import type { CompanyRow, Json } from './database.types'
+import type { CompanyRow, Json, TablesInsert, TablesUpdate } from './database.types'
 import type { Ciclo, PlanTier } from './plans'
 import { createClient } from './supabase/client'
 import type { Reducao, Setor } from './taxEngine'
@@ -69,10 +69,8 @@ export async function carregarConta(): Promise<ContaCarregada | null> {
 
 export async function salvarEmpresas(orgId: string, lista: Empresa[], origem: 'manual' | 'planilha' | 'documentos' = 'planilha') {
   const supabase = createClient()
-  const { data, error } = await supabase
-    .from('companies')
-    .insert(
-      lista.map((e) => ({
+  // Tipado contra o banco para o checador local pegar divergências antes do deploy.
+  const linhas: TablesInsert<'companies'>[] = lista.map((e) => ({
         organization_id: orgId,
         client_code: e.codigo || null,
         cnpj: soDigitos(e.cnpj),
@@ -91,10 +89,9 @@ export async function salvarEmpresas(orgId: string, lista: Empresa[], origem: 'm
         net_margin_pct: e.margemAtualPct ?? null,
         simples_effective_rate: e.dasEfetivo ?? null,
         data_source: origem,
-        missing_documents: (e.pendencias ?? []) as unknown as Json,
+        missing_documents: (e.pendencias ?? []) as unknown as NonNullable<Json>,
       }))
-    )
-    .select('*')
+  const { data, error } = await supabase.from('companies').insert(linhas).select('*')
   if (error) throw new Error(error.message)
   return (data ?? []).map(deRow)
 }
@@ -104,15 +101,13 @@ export async function salvarBranding(
   b: { logoUrl: string; corPrimaria: string; corSecundaria: string; rodape: string }
 ) {
   const supabase = createClient()
-  const { error } = await supabase
-    .from('branding_configs')
-    .update({
+  const mudancas: TablesUpdate<'branding_configs'> = {
       custom_logo_url: b.logoUrl || null,
       primary_color: b.corPrimaria,
       secondary_color: b.corSecundaria,
       report_footer_text: b.rodape || null,
       updated_at: new Date().toISOString(),
-    })
-    .eq('organization_id', orgId)
+    }
+  const { error } = await supabase.from('branding_configs').update(mudancas).eq('organization_id', orgId)
   if (error) throw new Error(error.message)
 }
