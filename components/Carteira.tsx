@@ -34,7 +34,13 @@ export function Carteira() {
         <div className="space-y-6">
           <ListaEmpresas />
           <Pendentes />
-          <Importacao />
+          <section className="card flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 className="font-bold">Trazer mais clientes</h2>
+              <p className="text-sm text-suave">Documentos em PDF (ou escaneados), Planilha Base ou notas fiscais: tudo na aba Importar arquivos.</p>
+            </div>
+            <Link href="/importar" className="btn-primario">Importar arquivos</Link>
+          </section>
         </div>
       </Bloqueado>
     </div>
@@ -192,7 +198,7 @@ function Pendentes() {
   )
 }
 
-function Importacao() {
+export function Importacao() {
   const { empresas, adicionarEmpresas } = useApp()
   const [aba, setAba] = useState<'documentos' | 'planilha'>('documentos')
   const router = useRouter()

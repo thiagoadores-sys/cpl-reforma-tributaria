@@ -13,7 +13,8 @@
     "planilha": "python3 scripts/gerar_planilha_base.py",
     "pdfs-exemplo": "python3 scripts/gerar_pdfs_exemplo.py",
     "test:notas": "tsx scripts/test-notas.mts",
-    "notas-exemplo": "python3 scripts/gerar_notas_exemplo.py"
+    "notas-exemplo": "python3 scripts/gerar_notas_exemplo.py",
+    "empresas-exemplo": "python3 scripts/gerar_documentos_completos.py"
   },
   "dependencies": {
     "@supabase/ssr": "^0.7.0",

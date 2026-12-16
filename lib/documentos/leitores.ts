@@ -25,9 +25,18 @@ export interface JSZipLike {
   loadAsync(dados: ArrayBuffer | Uint8Array): Promise<{ files: Record<string, ZipEntrada> }>
 }
 
+/** OCR (leitura de texto em imagem) para documentos escaneados e fotos. Opcional. */
+export interface OcrLike {
+  /** Lê as páginas de um PDF sem texto (escaneado) */
+  pdf(bytes: Uint8Array, maxPaginas: number): Promise<{ linhas: string[]; paginas: number }>
+  /** Lê uma foto ou imagem escaneada (JPG, PNG, WEBP) */
+  imagem(bytes: Uint8Array, tipo: string): Promise<string[]>
+}
+
 export interface Dependencias {
   pdfjs: () => Promise<PdfjsLike>
   jszip: () => Promise<JSZipLike>
+  ocr?: OcrLike
 }
 
 export interface ArquivoBruto {
@@ -36,10 +45,13 @@ export interface ArquivoBruto {
   bytes: Uint8Array
 }
 
-const ehPdf = (n: string) => /\.pdf$/i.test(n)
+/** Documentos aceitos: PDF (gerado pelo sistema ou escaneado) e fotos/imagens escaneadas. */
+const ehPdf = (n: string) => /\.(pdf|jpe?g|png|webp)$/i.test(n)
+export const ehImagem = (n: string) => /\.(jpe?g|png|webp)$/i.test(n)
+const tipoImagem = (n: string) => (/\.png$/i.test(n) ? 'image/png' : /\.webp$/i.test(n) ? 'image/webp' : 'image/jpeg')
 const ignorar = (n: string) => /(^|\/)(__MACOSX|\.DS_Store|Thumbs\.db)/i.test(n)
 
-/** Aceita ZIPs (com pastas) e PDFs soltos. */
+/** Aceita ZIPs (com pastas), PDFs e imagens soltas. */
 export async function abrirArquivos(
   entradas: { nome: string; bytes: Uint8Array }[],
   deps: Dependencias
@@ -80,6 +92,31 @@ export async function abrirArquivos(
 const agora = () => (typeof performance !== 'undefined' ? performance.now() : Date.now())
 
 /** Extrai o texto de um PDF em linhas, na ordem visual (de cima para baixo, da esquerda para a direita). */
+/** Lê qualquer documento aceito: PDF com texto, PDF escaneado (OCR) ou imagem (OCR). */
+export async function lerDocumento(arq: ArquivoBruto, deps: Dependencias): Promise<DocumentoLido> {
+  const t0 = agora()
+  if (ehImagem(arq.arquivo)) {
+    if (!deps.ocr) return { arquivo: arq.arquivo, pasta: arq.pasta, paginas: 1, linhas: [], ms: 0, erro: 'Leitura de imagens indisponível' }
+    try {
+      const linhas = await deps.ocr.imagem(arq.bytes, tipoImagem(arq.arquivo))
+      return { arquivo: arq.arquivo, pasta: arq.pasta, paginas: 1, linhas, ms: agora() - t0, ocr: true }
+    } catch (e) {
+      return { arquivo: arq.arquivo, pasta: arq.pasta, paginas: 1, linhas: [], ms: agora() - t0, erro: `OCR: ${(e as Error).message}` }
+    }
+  }
+  const lido = await lerPdf(arq, deps)
+  const semTexto = lido.linhas.join('').replace(/\s/g, '').length < 20
+  if (!lido.erro && semTexto && deps.ocr) {
+    try {
+      const r = await deps.ocr.pdf(arq.bytes, 4) // até 4 páginas: DRE, extrato e balancete cabem nisso
+      return { ...lido, linhas: r.linhas, ms: agora() - t0, ocr: true }
+    } catch (e) {
+      return { ...lido, ms: agora() - t0, avisoOcr: `Não foi possível ler o documento escaneado: ${(e as Error).message}` }
+    }
+  }
+  return lido
+}
+
 export async function lerPdf(arq: ArquivoBruto, deps: Dependencias): Promise<DocumentoLido> {
   const t0 = agora()
   try {

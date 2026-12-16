@@ -120,3 +120,11 @@ Siga a skill **deploy-github-vercel-supabase**: repositório no GitHub, projeto 
 - **Relatório**: escolha do cliente da carteira, do ano e do cenário.
 - **Minha conta** (`/conta`): perfil; e-mail e senha (confirma a senha atual; e-mail novo recebe link de confirmação); marca do relatório (upload da logo no Storage `logos/<org>/`, cores e rodapé, PRO); pedidos de troca de plano e cancelamento (tabela `subscription_requests`, atendidos pela CPL até o gateway ser integrado); forma de pagamento (tabela `payment_methods`, sem política de exclusão: só troca; guarda bandeira, final e validade, nunca o número nem o CVV).
 - Supabase → Authentication: ativar também **Leaked password protection** (bloqueia senhas vazadas).
+
+## Aba "Importar arquivos" (`/importar`)
+
+- Mostra os **documentos necessários por regime** (MEI: DASN-SIMEI + DRE; Simples: PGDAS-D + DRE; Presumido: DRE; Real: DRE + balancete) e os formatos aceitos.
+- PRO: importação de clientes (documentos ou Planilha Base) e envio de **notas fiscais por cliente**. Intermediária: importação da própria empresa. Básico: a aba não aparece.
+- **CNAE principal** lido nos documentos sugere setor e perfil de venda (a pessoa confirma na revisão).
+- **Documentos escaneados e fotos** (PDF de imagem, JPG, PNG, WEBP): lidos por OCR no navegador com Tesseract.js 5.1.1 carregado do jsDelivr (motor e idioma português ficam em cache). Valores lidos por OCR entram com confiança menor e aviso "confira". Se o OCR não carregar (sem internet), o documento aparece como ilegível e entra na lista de pendências.
+- Pacote de teste com documentação completa: `public/exemplos/empresas-exemplo-completas.zip` (10 empresas: 4 regimes e 8 setores; `npm run empresas-exemplo`). Os testes (`npm run test:documentos`) usam o Tesseract de linha de comando quando instalado para validar a leitura de escaneados.

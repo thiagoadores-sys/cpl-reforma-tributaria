@@ -75,7 +75,7 @@ def evento_cancelamento(ch):
 </infEvento></evento></procEventoNFe>"""
 
 
-def nfse_nacional(ch, nnfse, data, prest, toma, vserv):
+def nfse_nacional(ch, nnfse, data, prest, toma, vserv, desc="Servicos de contabilidade"):
     iss = round(vserv * 0.03, 2)
     return f"""<?xml version="1.0" encoding="UTF-8"?>
 <NFSe xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.00"><infNFSe Id="NFS{ch}">
@@ -83,63 +83,68 @@ def nfse_nacional(ch, nnfse, data, prest, toma, vserv):
 <emit><CNPJ>{prest[0]}</CNPJ><xNome>{prest[1]}</xNome></emit>
 <valores><vBC>{vserv:.2f}</vBC><vISSQN>{iss:.2f}</vISSQN><vLiq>{vserv - iss:.2f}</vLiq></valores>
 <DPS><infDPS><dhEmi>{data:%Y-%m-%d}T11:00:00-03:00</dhEmi><prest><CNPJ>{prest[0]}</CNPJ></prest>
-<toma><CNPJ>{toma[0]}</CNPJ><xNome>{toma[1]}</xNome></toma><serv><cServ><xDescServ>Servicos de contabilidade</xDescServ></cServ></serv>
+<toma><{"CPF" if len(toma[0]) == 11 else "CNPJ"}>{toma[0]}</{"CPF" if len(toma[0]) == 11 else "CNPJ"}><xNome>{toma[1]}</xNome></toma><serv><cServ><xDescServ>{desc}</xDescServ></cServ></serv>
 <valores><vServPrest><vServ>{vserv:.2f}</vServ></vServPrest></valores></infDPS></DPS>
 </infNFSe></NFSe>"""
 
 
-arquivos = {}
-nnf_venda = 1000
-cancelar = None
-devolver = None
-for mes in range(1, 13):
-    sazonal = 1 + 0.18 * (mes in (11, 12)) - 0.08 * (mes in (1, 2))
-    for _ in range(8):  # vendas
-        nnf_venda += 1
-        d = date(2026, mes, random.randint(1, 28))
-        c = random.choice(CLIENTES)
-        v = round(random.uniform(300_000, 490_000) * sazonal, 2)
-        ch = chave("35", d, CLIENTE, "55", 1, nnf_venda)
-        arquivos[f"vendas/{ch}-nfe.xml"] = nfe(ch, "55", nnf_venda, d, 1, 1, (CLIENTE, NOME_CLIENTE), c, 3, v)
-        if mes == 11 and cancelar is None:
-            cancelar = ch
-        if mes == 9 and devolver is None:
-            devolver = (c, round(v * 0.1, 2), d)
-    for _ in range(5):  # compras
-        d = date(2026, mes, random.randint(1, 28))
-        f = random.choice(FORNECEDORES)
-        v = round(random.uniform(300_000, 560_000) * sazonal * (0.35 if f[2] == 1 else 1), 2)
-        nnf = random.randint(10_000, 99_999)
-        ch = chave("35", d, f[0], "55", 1, nnf)
-        arquivos[f"compras/{ch}-nfe.xml"] = nfe(ch, "55", nnf, d, 1, 1, (f[0], f[1]), (CLIENTE, NOME_CLIENTE), f[2], v)
+def principal():
+    arquivos = {}
+    nnf_venda = 1000
+    cancelar = None
+    devolver = None
+    for mes in range(1, 13):
+        sazonal = 1 + 0.18 * (mes in (11, 12)) - 0.08 * (mes in (1, 2))
+        for _ in range(8):  # vendas
+            nnf_venda += 1
+            d = date(2026, mes, random.randint(1, 28))
+            c = random.choice(CLIENTES)
+            v = round(random.uniform(300_000, 490_000) * sazonal, 2)
+            ch = chave("35", d, CLIENTE, "55", 1, nnf_venda)
+            arquivos[f"vendas/{ch}-nfe.xml"] = nfe(ch, "55", nnf_venda, d, 1, 1, (CLIENTE, NOME_CLIENTE), c, 3, v)
+            if mes == 11 and cancelar is None:
+                cancelar = ch
+            if mes == 9 and devolver is None:
+                devolver = (c, round(v * 0.1, 2), d)
+        for _ in range(5):  # compras
+            d = date(2026, mes, random.randint(1, 28))
+            f = random.choice(FORNECEDORES)
+            v = round(random.uniform(300_000, 560_000) * sazonal * (0.35 if f[2] == 1 else 1), 2)
+            nnf = random.randint(10_000, 99_999)
+            ch = chave("35", d, f[0], "55", 1, nnf)
+            arquivos[f"compras/{ch}-nfe.xml"] = nfe(ch, "55", nnf, d, 1, 1, (f[0], f[1]), (CLIENTE, NOME_CLIENTE), f[2], v)
 
-# Devolução de venda (o cliente do nosso cliente devolve 10% de uma venda)
-c, v, d = devolver
-ch = chave("35", date(2026, 9, 29), c[0], "55", 1, 777)
-arquivos[f"compras/{ch}-devolucao.xml"] = nfe(ch, "55", 777, date(2026, 9, 29), 1, 4, c, (CLIENTE, NOME_CLIENTE), 3, v)
-# Devolução de compra emitida pelo próprio cliente
-f = FORNECEDORES[1]
-ch = chave("35", date(2026, 10, 15), CLIENTE, "55", 1, 5001)
-arquivos[f"vendas/{ch}-devolucao-compra.xml"] = nfe(ch, "55", 5001, date(2026, 10, 15), 1, 4, (CLIENTE, NOME_CLIENTE), (f[0], f[1]), 3, 18_500.00)
-# NFC-e (venda no balcão, sem destinatário)
-ch = chave("35", date(2026, 12, 5), CLIENTE, "65", 1, 1)
-arquivos[f"vendas/{ch}-nfce.xml"] = nfe(ch, "65", 1, date(2026, 12, 5), 1, 1, (CLIENTE, NOME_CLIENTE), None, 3, 1_250.40)
-# Cancelamento de uma venda de novembro
-arquivos[f"eventos/{cancelar}-cancelamento.xml"] = evento_cancelamento(cancelar)
-# NFS-e nacional: serviço contábil tomado pelo cliente
-contab = (cnpj_aleatorio(), "Exemplo Contabilidade Ltda")
-arquivos["compras/nfse-contabilidade-dez.xml"] = nfse_nacional("3550308" + "2" + contab[0] + "26120000000000123" + "1234567890", 123, date(2026, 12, 10), contab, (CLIENTE, NOME_CLIENTE), 4_800.00)
-# Nota de outro CNPJ (deve ser recusada) e um arquivo que não é nota
-x, y = random.choice(FORNECEDORES), random.choice(CLIENTES)
-ch = chave("35", date(2026, 6, 10), x[0], "55", 1, 4242)
-arquivos[f"outros/{ch}-outro-cnpj.xml"] = nfe(ch, "55", 4242, date(2026, 6, 10), 1, 1, (x[0], x[1]), y, 3, 9_999.99)
-arquivos["outros/leia-me.txt"] = ("Notas fiscais FICTÍCIAS para testar a ficha do cliente "
-                                  f"({NOME_CLIENTE}, CNPJ 62.602.041/0001-05). Nenhum dado é real.\n")
+    # Devolução de venda (o cliente do nosso cliente devolve 10% de uma venda)
+    c, v, d = devolver
+    ch = chave("35", date(2026, 9, 29), c[0], "55", 1, 777)
+    arquivos[f"compras/{ch}-devolucao.xml"] = nfe(ch, "55", 777, date(2026, 9, 29), 1, 4, c, (CLIENTE, NOME_CLIENTE), 3, v)
+    # Devolução de compra emitida pelo próprio cliente
+    f = FORNECEDORES[1]
+    ch = chave("35", date(2026, 10, 15), CLIENTE, "55", 1, 5001)
+    arquivos[f"vendas/{ch}-devolucao-compra.xml"] = nfe(ch, "55", 5001, date(2026, 10, 15), 1, 4, (CLIENTE, NOME_CLIENTE), (f[0], f[1]), 3, 18_500.00)
+    # NFC-e (venda no balcão, sem destinatário)
+    ch = chave("35", date(2026, 12, 5), CLIENTE, "65", 1, 1)
+    arquivos[f"vendas/{ch}-nfce.xml"] = nfe(ch, "65", 1, date(2026, 12, 5), 1, 1, (CLIENTE, NOME_CLIENTE), None, 3, 1_250.40)
+    # Cancelamento de uma venda de novembro
+    arquivos[f"eventos/{cancelar}-cancelamento.xml"] = evento_cancelamento(cancelar)
+    # NFS-e nacional: serviço contábil tomado pelo cliente
+    contab = (cnpj_aleatorio(), "Exemplo Contabilidade Ltda")
+    arquivos["compras/nfse-contabilidade-dez.xml"] = nfse_nacional("3550308" + "2" + contab[0] + "26120000000000123" + "1234567890", 123, date(2026, 12, 10), contab, (CLIENTE, NOME_CLIENTE), 4_800.00)
+    # Nota de outro CNPJ (deve ser recusada) e um arquivo que não é nota
+    x, y = random.choice(FORNECEDORES), random.choice(CLIENTES)
+    ch = chave("35", date(2026, 6, 10), x[0], "55", 1, 4242)
+    arquivos[f"outros/{ch}-outro-cnpj.xml"] = nfe(ch, "55", 4242, date(2026, 6, 10), 1, 1, (x[0], x[1]), y, 3, 9_999.99)
+    arquivos["outros/leia-me.txt"] = ("Notas fiscais FICTÍCIAS para testar a ficha do cliente "
+                                      f"({NOME_CLIENTE}, CNPJ 62.602.041/0001-05). Nenhum dado é real.\n")
 
-SAIDA.parent.mkdir(parents=True, exist_ok=True)
-buf = io.BytesIO()
-with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-    for nome, conteudo in arquivos.items():
-        z.writestr(nome, conteudo)
-SAIDA.write_bytes(buf.getvalue())
-print(f"{len(arquivos)} arquivos -> {SAIDA} ({len(buf.getvalue()) // 1024} kB)")
+    SAIDA.parent.mkdir(parents=True, exist_ok=True)
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for nome, conteudo in arquivos.items():
+            z.writestr(nome, conteudo)
+    SAIDA.write_bytes(buf.getvalue())
+    print(f"{len(arquivos)} arquivos -> {SAIDA} ({len(buf.getvalue()) // 1024} kB)")
+
+
+if __name__ == "__main__":
+    principal()

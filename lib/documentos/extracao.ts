@@ -5,6 +5,8 @@
  *
  * Documentos reconhecidos:
  *  - Extrato do Simples Nacional (PGDAS-D): CNPJ, nome, RBT12, receita do PA e DAS do período
+ *  - Declaração anual do MEI (DASN-SIMEI): CNPJ, nome e receita bruta do ano
+ *  - Em qualquer documento: CNAE principal → setor e perfil de venda sugeridos
  *  - DRE: receita bruta, compras ou custo (CMV/CPV/CSP), receita líquida, lucro líquido
  *  - Balancete: receitas e compras
  *
@@ -14,11 +16,12 @@
 import { SETORES, type Perfil, type Regime, type Setor } from '../taxEngine'
 import { soDigitos, validarCNPJ } from '../validators'
 
-export type TipoDocumento = 'pgdas' | 'dre' | 'balancete' | 'desconhecido'
+export type TipoDocumento = 'pgdas' | 'dasn' | 'dre' | 'balancete' | 'desconhecido'
 export type Confianca = 'alta' | 'media' | 'baixa'
 
 export const ROTULO_TIPO: Record<TipoDocumento, string> = {
   pgdas: 'Extrato do Simples (PGDAS-D)',
+  dasn: 'Declaração do MEI (DASN-SIMEI)',
   dre: 'DRE',
   balancete: 'Balancete',
   desconhecido: 'Não reconhecido',
@@ -31,6 +34,9 @@ export interface DocumentoLido {
   linhas: string[]
   ms: number // tempo de leitura do PDF
   erro?: string
+  /** Texto obtido por OCR (documento escaneado ou foto): valores precisam de conferência */
+  ocr?: boolean
+  avisoOcr?: string
 }
 
 export interface Achado<T> {
@@ -44,6 +50,7 @@ export interface DadosDocumento {
   pasta: string
   tipo: TipoDocumento
   semTexto: boolean
+  ocr?: boolean
   paginas: number
   ms: number
   cnpj?: Achado<string>
@@ -53,6 +60,7 @@ export interface DadosDocumento {
   compras?: Achado<number>
   margemPct?: Achado<number>
   dasEfetivo?: Achado<number> // alíquota efetiva real do DAS (%)
+  cnae?: Achado<string> // CNAE principal, só dígitos (7)
   periodo?: string
   avisos: string[]
 }
@@ -103,6 +111,7 @@ function razaoSocial(linhas: string[]): string | null {
 
 export function classificar(texto: string): TipoDocumento {
   const t = semAcento(texto).toLowerCase()
+  if (/dasn-?simei|declaracao anual (simplificada )?(para o |do )?microempreendedor/.test(t)) return 'dasn'
   if (/pgdas|extrato do simples nacional|documento de arrecadacao do simples/.test(t)) return 'pgdas'
   if (/demonstracao do resultado|\bd\.?r\.?e\.?\b/.test(t)) return 'dre'
   if (/balancete/.test(t)) return 'balancete'
@@ -127,24 +136,51 @@ export function extrairDocumento(doc: DocumentoLido): DadosDocumento {
     pasta: doc.pasta,
     tipo: 'desconhecido',
     semTexto: texto.replace(/\s/g, '').length < 20,
+    ocr: doc.ocr,
     paginas: doc.paginas,
     ms: doc.ms,
-    avisos: [],
+    avisos: doc.avisoOcr ? [doc.avisoOcr] : [],
   }
   if (doc.erro) return { ...base, avisos: [`Não foi possível abrir o PDF: ${doc.erro}`] }
   if (base.semTexto) {
-    return { ...base, avisos: ['PDF sem texto (escaneado ou imagem): os valores precisam ser digitados ou o PDF original gerado pelo sistema.'] }
+    return {
+      ...base,
+      avisos: [
+        ...base.avisos,
+        doc.ocr
+          ? 'Não foi possível ler o texto da imagem (foto escura, torta ou com baixa resolução). Envie uma digitalização mais nítida ou o PDF original.'
+          : 'PDF sem texto (escaneado ou imagem): os valores precisam ser digitados ou o PDF original gerado pelo sistema.',
+      ],
+    }
   }
   const tipo = classificar(texto)
   const d: DadosDocumento = { ...base, tipo }
-  const ach = <T,>(valor: T, rotulo: string, confianca: Confianca): Achado<T> => ({ valor, origem: `${doc.arquivo} · ${rotulo}`, confianca })
+  // Texto lido por OCR pode ter erros de leitura: rebaixa a confiança e sinaliza a origem
+  const ach = <T,>(valor: T, rotulo: string, confianca: Confianca): Achado<T> => ({
+    valor,
+    origem: `${doc.arquivo} · ${rotulo}${doc.ocr ? ' (lido de imagem: confira)' : ''}`,
+    confianca: doc.ocr && confianca === 'alta' ? 'media' : doc.ocr ? 'baixa' : confianca,
+  })
+  if (doc.ocr) d.avisos.push('Documento escaneado lido por OCR: confira os valores antes de importar.')
 
   const cnpj = primeiroCnpj(texto)
   if (cnpj) d.cnpj = ach(cnpj, 'CNPJ', 'alta')
   const nome = razaoSocial(doc.linhas)
   if (nome) d.razaoSocial = ach(nome, 'nome empresarial', 'alta')
-  const reg = tipo === 'pgdas' ? 'simples' : regimeNoTexto(texto)
-  if (reg) d.regime = ach(reg as Regime, tipo === 'pgdas' ? 'documento do Simples' : 'regime citado no documento', tipo === 'pgdas' ? 'alta' : 'media')
+  const reg = tipo === 'pgdas' ? 'simples' : tipo === 'dasn' ? 'mei' : regimeNoTexto(texto)
+  const regOficial = tipo === 'pgdas' || tipo === 'dasn'
+  if (reg) d.regime = ach(reg as Regime, tipo === 'pgdas' ? 'documento do Simples' : tipo === 'dasn' ? 'declaração do MEI' : 'regime citado no documento', regOficial ? 'alta' : 'media')
+  const cnae = /cnae[^\d]{0,40}(\d[\d.\-/ ]{6,12}\d)/i.exec(semAcento(texto))
+  const cnaeDig = cnae ? soDigitos(cnae[1]).slice(0, 7) : ''
+  if (cnaeDig.length === 7) d.cnae = ach(cnaeDig, `CNAE ${formatarCnae(cnaeDig)}`, 'alta')
+
+  if (tipo === 'dasn') {
+    const ano = /ano[- ]calendario[^\d]{0,10}(20\d{2})/i.exec(semAcento(texto))
+    if (ano) d.periodo = ano[1]
+    const receita = valorApos(doc.linhas, /receita bruta total|valor da receita bruta/i)
+    if (receita && receita.valor > 0) d.faturamento = ach(receita.valor, 'receita bruta do ano (DASN-SIMEI)', 'alta')
+    else d.avisos.push('Receita bruta não encontrada na declaração do MEI.')
+  }
 
   if (tipo === 'pgdas') {
     const pa = /per[ií]odo de apura[cç][aã]o[^\d]*(\d{2}\/\d{4})/i.exec(semAcento(texto))
@@ -205,11 +241,29 @@ export interface EmpresaRevisao {
   pctRepasse: number
   margemPct?: number
   dasEfetivo?: number
-  origem: Partial<Record<'cnpj' | 'razaoSocial' | 'regime' | 'faturamento' | 'compras' | 'margemPct' | 'dasEfetivo', Achado<unknown>>>
+  origem: Partial<Record<'cnpj' | 'razaoSocial' | 'regime' | 'faturamento' | 'compras' | 'margemPct' | 'dasEfetivo' | 'cnae', Achado<unknown>>>
   avisos: string[]
 }
 
-const PESO: Record<TipoDocumento, number> = { pgdas: 3, dre: 2, balancete: 1, desconhecido: 0 }
+const PESO: Record<TipoDocumento, number> = { pgdas: 3, dasn: 3, dre: 2, balancete: 1, desconhecido: 0 }
+
+const formatarCnae = (c: string) => `${c.slice(0, 4)}-${c.slice(4, 5)}/${c.slice(5, 7)}`
+
+/** Setor e perfil de venda sugeridos pela divisão do CNAE (2 primeiros dígitos). A pessoa confirma na revisão. */
+export function sugestaoPorCnae(cnae: string): { setor: Setor; perfil: Perfil } {
+  const div = Number(cnae.slice(0, 2))
+  if (div <= 3) return { setor: 'agro', perfil: 'b2b' }
+  if (div <= 33) return { setor: 'industria', perfil: 'b2b' }
+  if (div >= 41 && div <= 43) return { setor: 'construcao', perfil: 'misto' }
+  if (div === 45) return { setor: 'comercio', perfil: 'misto' }
+  if (div === 46) return { setor: 'comercio', perfil: 'b2b' }
+  if (div === 47) return { setor: 'comercio', perfil: 'b2c' }
+  if (div === 62 || div === 63) return { setor: 'tecnologia', perfil: 'b2b' }
+  if (div === 85) return { setor: 'educacao', perfil: 'b2c' }
+  if (div >= 86 && div <= 88) return { setor: 'saude', perfil: 'b2c' }
+  if ([69, 70, 71, 73, 74, 77, 78, 80, 81, 82].includes(div)) return { setor: 'servicos', perfil: 'b2b' }
+  return { setor: 'servicos', perfil: div >= 94 ? 'b2c' : 'misto' }
+}
 const PESO_CONF: Record<Confianca, number> = { alta: 3, media: 2, baixa: 1 }
 
 function melhor<T>(lista: (Achado<T> & { tipo: TipoDocumento; periodo?: string })[]): (Achado<T> & { tipo: TipoDocumento }) | undefined {
@@ -235,7 +289,7 @@ export function consolidar(docs: DadosDocumento[], pastasSemPdf: string[] = []):
   }
   const out: EmpresaRevisao[] = []
   for (const [chave, lista] of grupos) {
-    const juntar = <K extends 'cnpj' | 'razaoSocial' | 'regime' | 'faturamento' | 'compras' | 'margemPct' | 'dasEfetivo'>(k: K) =>
+    const juntar = <K extends 'cnpj' | 'razaoSocial' | 'regime' | 'faturamento' | 'compras' | 'margemPct' | 'dasEfetivo' | 'cnae'>(k: K) =>
       melhor(lista.flatMap((d) => (d[k] ? [{ ...(d[k] as Achado<NonNullable<DadosDocumento[K]>['valor']>), tipo: d.tipo, periodo: d.periodo }] : [])))
     const cnpj = juntar('cnpj')
     const nome = juntar('razaoSocial')
@@ -244,6 +298,8 @@ export function consolidar(docs: DadosDocumento[], pastasSemPdf: string[] = []):
     const compras = juntar('compras')
     const margem = juntar('margemPct')
     const das = juntar('dasEfetivo')
+    const cnae = juntar('cnae')
+    const sugestao = cnae ? sugestaoPorCnae(cnae.valor) : null
     const avisos = lista.flatMap((d) => d.avisos.map((a) => `${d.arquivo}: ${a}`))
     const cnpjs = new Set(lista.flatMap((d) => (d.cnpj ? [d.cnpj.valor] : [])))
     if (cnpjs.size > 1) avisos.push('A pasta tem documentos de CNPJs diferentes: confira se são da mesma empresa.')
@@ -255,15 +311,15 @@ export function consolidar(docs: DadosDocumento[], pastasSemPdf: string[] = []):
       cnpj: cnpj?.valor ?? '',
       razaoSocial: nome?.valor ?? (chave.startsWith('arquivo:') || chave.startsWith('cnpj:') ? '' : chave),
       regime: regime?.valor ?? '',
-      setor: '',
-      perfil: '',
+      setor: sugestao?.setor ?? '',
+      perfil: sugestao?.perfil ?? '',
       faturamento: fat?.valor ?? 0,
       compras: compras?.valor ?? 0,
       pctFornecedoresCredito: 70, // não vem nos PDFs: premissa ajustável
       pctRepasse: 50,
       margemPct: margem?.valor,
       dasEfetivo: das?.valor,
-      origem: { cnpj, razaoSocial: nome, regime, faturamento: fat, compras, margemPct: margem, dasEfetivo: das },
+      origem: { cnpj, razaoSocial: nome, regime, faturamento: fat, compras, margemPct: margem, dasEfetivo: das, cnae },
       avisos,
     })
   }
@@ -311,7 +367,11 @@ export function faltantes(e: EmpresaRevisao): Pendencia[] {
     out.push({ chave: 'legivel', dado: 'documento legível', documento: 'PDF original gerado pelo sistema (o enviado é uma imagem escaneada)' })
   }
   if (!(e.faturamento > 0)) {
-    out.push({ chave: 'faturamento', dado: 'faturamento', documento: simples ? 'Extrato do Simples (PGDAS-D)' : 'DRE do último exercício' })
+    out.push({
+      chave: 'faturamento',
+      dado: 'faturamento',
+      documento: e.regime === 'mei' ? 'Declaração anual do MEI (DASN-SIMEI)' : simples ? 'Extrato do Simples (PGDAS-D)' : 'DRE do último exercício',
+    })
   }
   if (!e.origem.compras && !(e.compras > 0) && e.regime !== 'mei') {
     out.push({ chave: 'compras', dado: 'compras com crédito', documento: simples ? 'relatório de compras ou DRE' : 'DRE ou balancete' })

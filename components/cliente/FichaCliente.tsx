@@ -399,7 +399,7 @@ function ListaNotas({ notas }: { notas: NotaFiscal[] }) {
   )
 }
 
-function EnviarNotas({ emp }: { emp: Empresa }) {
+export function EnviarNotas({ emp }: { emp: Empresa }) {
   const { enviarNotas } = useApp()
   const entrada = useRef<HTMLInputElement>(null)
   const [arrastando, setArrastando] = useState(false)

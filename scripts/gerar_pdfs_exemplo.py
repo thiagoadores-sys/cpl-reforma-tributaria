@@ -33,7 +33,7 @@ def brl(v):
     return f"({s})" if v < 0 else s
 
 
-def pdf_pgdas(nome, doc, pa, rpa, rbt12, aliquota):
+def pdf_pgdas(nome, doc, pa, rpa, rbt12, aliquota, cnae=None):
     buf = io.BytesIO()
     c = canvas.Canvas(buf, pagesize=A4)
     w, h = A4
@@ -51,6 +51,8 @@ def pdf_pgdas(nome, doc, pa, rpa, rbt12, aliquota):
         ("Data de abertura no CNPJ:", "01/03/2018"),
         ("Optante pelo Simples Nacional:", "Sim"),
     ]
+    if cnae:
+        linhas.append(("CNAE principal:", cnae))
     for rot, val in linhas:
         c.drawString(20 * mm, y, rot)
         c.drawString(75 * mm, y, val)
@@ -78,7 +80,7 @@ def pdf_pgdas(nome, doc, pa, rpa, rbt12, aliquota):
     return buf.getvalue()
 
 
-def pdf_dre(nome, doc, regime, ano, receita, custo, compras=None, paginas_extras=0, despesas_pct=0.14):
+def pdf_dre(nome, doc, regime, ano, receita, custo, compras=None, paginas_extras=0, despesas_pct=0.14, cnae=None, rotulo_compras="Compras de mercadorias", rotulo_custo="(-) Custo das Mercadorias Vendidas (CMV)"):
     buf = io.BytesIO()
     c = canvas.Canvas(buf, pagesize=A4)
     w, h = A4
@@ -92,6 +94,9 @@ def pdf_dre(nome, doc, regime, ano, receita, custo, compras=None, paginas_extras
     c.drawString(20 * mm, y, f"CNPJ: {doc}")
     y -= 5 * mm
     c.drawString(20 * mm, y, f"Regime de tributação: {regime}    Exercício: {ano}")
+    if cnae:
+        y -= 5 * mm
+        c.drawString(20 * mm, y, f"CNAE principal: {cnae}")
     y -= 10 * mm
     deducoes = -round(receita * 0.12, 2)
     liquida = receita + deducoes
@@ -102,13 +107,13 @@ def pdf_dre(nome, doc, regime, ano, receita, custo, compras=None, paginas_extras
         ("RECEITA OPERACIONAL BRUTA", receita, True),
         ("(-) Deduções da receita bruta", deducoes, False),
         ("RECEITA OPERACIONAL LÍQUIDA", liquida, True),
-        ("(-) Custo das Mercadorias Vendidas (CMV)", -custo, False),
+        (rotulo_custo, -custo, False),
         ("LUCRO BRUTO", lucro_bruto, True),
         ("(-) Despesas operacionais", despesas, False),
         ("LUCRO LÍQUIDO DO EXERCÍCIO", lucro, True),
     ]
     if compras is not None:
-        itens.insert(3, ("Compras de mercadorias", -compras, False))
+        itens.insert(3, (rotulo_compras, -compras, False))
     for rot, val, neg in itens:
         c.setFont("Helvetica-Bold" if neg else "Helvetica", 9)
         c.drawString(20 * mm, y, rot)
@@ -127,7 +132,7 @@ def pdf_dre(nome, doc, regime, ano, receita, custo, compras=None, paginas_extras
     return buf.getvalue()
 
 
-def pdf_balancete(nome, doc, ano, vendas, compras):
+def pdf_balancete(nome, doc, ano, vendas, compras, cnae=None, rotulo_compras="Compras de mercadorias"):
     buf = io.BytesIO()
     c = canvas.Canvas(buf, pagesize=A4)
     w, h = A4
@@ -137,8 +142,11 @@ def pdf_balancete(nome, doc, ano, vendas, compras):
     y -= 7 * mm
     c.setFont("Helvetica", 9)
     c.drawString(20 * mm, y, f"Razão social: {nome}   CNPJ: {doc}   Lucro Real")
+    if cnae:
+        y -= 5 * mm
+        c.drawString(20 * mm, y, f"CNAE principal: {cnae}")
     y -= 10 * mm
-    for rot, val in [("Vendas de mercadorias", vendas), ("Compras de mercadorias", compras), ("Despesas com pessoal", vendas * 0.08)]:
+    for rot, val in [("Vendas de mercadorias", vendas), (rotulo_compras, compras), ("Despesas com pessoal", vendas * 0.08)]:
         c.drawString(20 * mm, y, rot)
         c.drawRightString(190 * mm, y, brl(val))
         y -= 6 * mm
@@ -148,15 +156,36 @@ def pdf_balancete(nome, doc, ano, vendas, compras):
     return buf.getvalue()
 
 
-def pdf_escaneado(nome):
-    img = Image.new("RGB", (1240, 1754), "white")
-    d = ImageDraw.Draw(img)
-    f = ImageFont.load_default()
-    for i, t in enumerate(["DEMONSTRAÇÃO DO RESULTADO", f"Empresa: {nome}", "Receita bruta 1.250.000,00", AVISO]):
-        d.text((120, 150 + i * 60), t, fill="black", font=f)
+def escanear(pdf_bytes, dpi=150, angulo=0.7, formato="PDF"):
+    """Simula digitalização: rasteriza o PDF, inclina, acinzenta e põe ruído (o texto deixa de ser texto)."""
+    import random as _r
+    import subprocess
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        origem = Path(tmp) / "doc.pdf"
+        origem.write_bytes(pdf_bytes)
+        subprocess.run(["pdftoppm", "-r", str(dpi), "-f", "1", "-l", "1", "-png", str(origem), str(Path(tmp) / "p")], check=True)
+        img = Image.open(next(Path(tmp).glob("p*.png"))).convert("L")
+    img = img.rotate(angulo, expand=True, fillcolor=245)
+    _r.seed(7)
+    px = img.load()
+    for _ in range(img.width * img.height // 120):  # poeira/ruído
+        x, y = _r.randrange(img.width), _r.randrange(img.height)
+        px[x, y] = _r.choice((120, 170, 200))
     buf = io.BytesIO()
-    img.save(buf, "PDF", resolution=150)
+    if formato == "PDF":
+        img.convert("RGB").save(buf, "PDF", resolution=dpi)
+    else:
+        img.convert("RGB").save(buf, "JPEG", quality=72)
     return buf.getvalue()
+
+
+def pdf_escaneado(nome, doc, formato="PDF"):
+    """DRE de Lucro Presumido 'escaneada' (imagem): lida por OCR no sistema."""
+    original = pdf_dre(nome, doc, "Lucro Presumido", 2025, 1250000, 180000, compras=175000, despesas_pct=0.55,
+                       cnae="7020-4/00 - Consultoria em gestão empresarial", rotulo_compras="Compras de insumos",
+                       rotulo_custo="(-) Custo dos Serviços Prestados (CSP)")
+    return escanear(original, angulo=0.7 if formato == "PDF" else -1.2, formato=formato)
 
 
 def montar(extras=0):
@@ -171,7 +200,8 @@ def montar(extras=0):
     arquivos[f"{p}/dre-2025.pdf"] = pdf_dre("EXEMPLO INDUSTRIA METAL S.A.", c, "Lucro Real", 2025, 58000000, 34000000, compras=31500000)
     arquivos[f"{p}/balancete-2025.pdf"] = pdf_balancete("EXEMPLO INDUSTRIA METAL S.A.", c, 2025, 57600000, 31500000)
     p = "04-Exemplo Documento Escaneado"
-    arquivos[f"{p}/dre-escaneada.pdf"] = pdf_escaneado("EXEMPLO SERVICOS LTDA")
+    arquivos[f"{p}/dre-escaneada.pdf"] = pdf_escaneado("EXEMPLO SERVICOS LTDA", cnpj(81726354))
+    arquivos[f"{p}/dre-foto-celular.jpg"] = pdf_escaneado("EXEMPLO SERVICOS LTDA", cnpj(81726354), formato="JPEG")
     arquivos[f"{p}/leia-me.txt"] = "Arquivo que não é PDF: deve ser ignorado.".encode()
     arquivos["05-Exemplo Cliente Sem Documentos/"] = b""  # pasta vazia: deve aparecer como pendente
     for i in range(extras):  # volume para teste de desempenho

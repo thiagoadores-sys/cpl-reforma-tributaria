@@ -5,7 +5,7 @@ import {
   ROTULO_TIPO, SETORES_OPCOES, consolidar, errosRevisao, extrairDocumento, faltantes, mensagemPedido, statusRevisao, textoPendencia,
   type DadosDocumento, type EmpresaRevisao, type StatusRevisao,
 } from '@/lib/documentos/extracao'
-import { abrirArquivos, lerPdf } from '@/lib/documentos/leitores'
+import { abrirArquivos, lerDocumento } from '@/lib/documentos/leitores'
 import { depsNavegador } from '@/lib/documentos/navegador'
 import { PERFIS, REGIMES, SETORES, fmtBRL, type Perfil, type Regime, type Setor } from '@/lib/taxEngine'
 import { mascaraDocumento, soDigitos } from '@/lib/validators'
@@ -58,7 +58,7 @@ export function ImportarDocumentos({ modo, cnpjsExistentes = [], onConfirmar }: 
       const { pdfs, ignorados, pastasSemPdf } = await abrirArquivos(entradas, depsNavegador)
       if (!pdfs.length && !pastasSemPdf.length) {
         setFase('inicio')
-        setMsg('Nenhum PDF encontrado. Envie PDFs ou um ZIP com PDFs dentro.')
+        setMsg('Nenhum documento encontrado. Envie PDFs, fotos (JPG/PNG) ou um ZIP com eles.')
         return
       }
       setProg({ atual: 0, total: pdfs.length, arquivo: '' })
@@ -69,7 +69,7 @@ export function ImportarDocumentos({ modo, cnpjsExistentes = [], onConfirmar }: 
       const trabalhador = async () => {
         while (proximo < pdfs.length) {
           const i = proximo++
-          dados[i] = extrairDocumento(await lerPdf(pdfs[i], depsNavegador))
+          dados[i] = extrairDocumento(await lerDocumento(pdfs[i], depsNavegador))
           feitos++
           setProg({ atual: feitos - 1, total: pdfs.length, arquivo: `${pdfs[i].pasta ? pdfs[i].pasta + '/' : ''}${pdfs[i].arquivo}` })
         }
@@ -164,22 +164,23 @@ export function ImportarDocumentos({ modo, cnpjsExistentes = [], onConfirmar }: 
             escolher(e.dataTransfer.files)
           }}
         >
-          <p className="font-semibold">Arraste um ZIP ou PDFs aqui</p>
+          <p className="font-semibold">Arraste um ZIP, PDFs ou fotos dos documentos aqui</p>
           <p className="mx-auto mt-1 max-w-xl text-sm text-suave">
-            {modo === 'lote' ? 'Use um ZIP com uma pasta por empresa. ' : ''}Documentos aceitos: Extrato do Simples (PGDAS-D), DRE e balancete em PDF
-            gerado pelo sistema. Os arquivos são lidos no seu navegador e não são enviados nem guardados.
+            {modo === 'lote' ? 'Use um ZIP com uma pasta por empresa. ' : ''}PDF gerado pelo sistema contábil (melhor), PDF
+            escaneado ou foto (JPG/PNG) — escaneados são lidos por OCR e precisam de conferência. Os arquivos são lidos no seu navegador e não são
+            enviados nem guardados.
           </p>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
-            <button type="button" className="btn-primario" onClick={() => input.current?.click()}>Escolher ZIP ou PDFs</button>
+            <button type="button" className="btn-primario" onClick={() => input.current?.click()}>Escolher arquivos</button>
             <button type="button" className="btn-fantasma" onClick={exemplo}>Testar com ZIP de exemplo</button>
           </div>
           <input
             ref={input}
             type="file"
             multiple
-            accept=".zip,.pdf,application/zip,application/pdf"
+            accept=".zip,.pdf,.jpg,.jpeg,.png,.webp,application/zip,application/pdf,image/jpeg,image/png,image/webp"
             className="sr-only"
-            aria-label="Arquivos ZIP ou PDF"
+            aria-label="Arquivos ZIP, PDF ou imagens"
             onChange={(e) => escolher(e.target.files)}
           />
         </div>
@@ -192,6 +193,7 @@ export function ImportarDocumentos({ modo, cnpjsExistentes = [], onConfirmar }: 
             <div className="h-full bg-teal transition-all" style={{ width: `${prog.total ? ((prog.atual + 1) / prog.total) * 100 : 5}%` }} />
           </div>
           <p className="mt-1 truncate text-xs text-suave">{prog.arquivo}</p>
+          <p className="mt-1 text-xs text-suave">Documentos escaneados e fotos levam alguns segundos a mais (leitura de imagem).</p>
         </div>
       )}
 
@@ -211,7 +213,7 @@ export function ImportarDocumentos({ modo, cnpjsExistentes = [], onConfirmar }: 
           {pedidos.length > 0 && <PedirDocumentos pedidos={pedidos} />}
 
           <p className="text-xs text-suave">
-            Confira cada cliente: os valores lidos indicam o documento de origem. Setor e perfil de venda não constam nesses PDFs — escolha-os.
+            Confira cada cliente: os valores lidos indicam o documento de origem. Setor e perfil de venda são sugeridos pelo CNAE principal do documento — confirme ou ajuste.
             Clientes com dados incompletos podem ser importados; a simulação usa estimativas até os documentos chegarem.
           </p>
 
@@ -238,8 +240,9 @@ export function ImportarDocumentos({ modo, cnpjsExistentes = [], onConfirmar }: 
                   </label>
                   <span className={`chip ${SELO[st].classe}`}>{SELO[st].rotulo}</span>
                   {e.documentos.map((d) => (
-                    <span key={d.arquivo} className={`chip ${d.semTexto ? 'border-erro/50 text-erro' : ''}`} title={`${d.paginas} pág. · ${fmtSeg(d.ms)}`}>
-                      {d.arquivo} · {d.semTexto ? 'escaneado' : ROTULO_TIPO[d.tipo]}
+                    <span key={d.arquivo} className={`chip ${d.semTexto ? 'border-erro/50 text-erro' : d.ocr ? 'border-alerta/50 text-alerta' : ''}`} title={`${d.paginas} pág. · ${fmtSeg(d.ms)}`}>
+                      {d.arquivo} · {d.semTexto ? 'ilegível' : ROTULO_TIPO[d.tipo]}
+                      {d.ocr && !d.semTexto && ' · lido de imagem'}
                     </span>
                   ))}
                 </div>
@@ -266,13 +269,13 @@ export function ImportarDocumentos({ modo, cnpjsExistentes = [], onConfirmar }: 
                   <Campo id={`${id}-fat`} rotulo="Faturamento anual" origem={origem('faturamento')}>
                     <input id={`${id}-fat`} className="campo tabular-nums" inputMode="numeric" value={e.faturamento ? e.faturamento.toLocaleString('pt-BR') : ''} placeholder="Digite o valor" onChange={(ev) => alterar(i, { faturamento: Number(ev.target.value.replace(/\D/g, '')) })} />
                   </Campo>
-                  <Campo id={`${id}-setor`} rotulo="Setor">
+                  <Campo id={`${id}-setor`} rotulo="Setor" origem={e.origem.cnae ? `sugerido pelo ${e.origem.cnae.origem.split(' · ').pop()}` : 'CNAE não encontrado: escolha'}>
                     <select id={`${id}-setor`} className="campo" value={e.setor} onChange={(ev) => alterar(i, { setor: ev.target.value as Setor })}>
                       <option value="">Escolha…</option>
                       {SETORES_OPCOES.map((o) => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
                     </select>
                   </Campo>
-                  <Campo id={`${id}-perfil`} rotulo="Perfil de venda">
+                  <Campo id={`${id}-perfil`} rotulo="Perfil de venda" origem={e.origem.cnae ? 'sugestão pelo CNAE: confirme' : undefined}>
                     <select id={`${id}-perfil`} className="campo" value={e.perfil} onChange={(ev) => alterar(i, { perfil: ev.target.value as Perfil })}>
                       <option value="">Escolha…</option>
                       {Object.entries(PERFIS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}

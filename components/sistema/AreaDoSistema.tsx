@@ -7,10 +7,11 @@ import { MenuConta } from '@/components/MenuConta'
 import { PLANOS, inicioDoAssinante } from '@/lib/plans'
 import { useApp } from '@/lib/store'
 
-type Icone = 'carteira' | 'simulador' | 'relatorio'
+type Icone = 'carteira' | 'importar' | 'simulador' | 'relatorio'
 
 const PATHS: Record<Icone, string> = {
   carteira: 'M3 7h18v12H3zM3 7l2-3h14l2 3M8 12h8',
+  importar: 'M12 15V3M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4',
   simulador: 'M4 19V5M4 19h16M8 15l3-4 3 2 5-6',
   relatorio: 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6',
 }
@@ -30,9 +31,10 @@ interface Item {
   ativo: (caminho: string, aba: string | null) => boolean
 }
 
-function grupos(pro: boolean): { titulo: string; itens: Item[] }[] {
+function grupos(pro: boolean, importa: boolean): { titulo: string; itens: Item[] }[] {
   const operacao: Item[] = [
     ...(pro ? [{ href: '/carteira', rotulo: 'Carteira de clientes', icone: 'carteira' as const, ativo: (c: string) => c.startsWith('/carteira') }] : []),
+    ...(importa ? [{ href: '/importar', rotulo: 'Importar arquivos', icone: 'importar' as const, ativo: (c: string) => c.startsWith('/importar') }] : []),
     { href: '/simulador', rotulo: 'Simulador', icone: 'simulador', ativo: (c) => c.startsWith('/simulador') },
     { href: '/relatorio', rotulo: 'Relatórios', icone: 'relatorio', ativo: (c) => c.startsWith('/relatorio') },
   ]
@@ -43,6 +45,7 @@ function grupos(pro: boolean): { titulo: string; itens: Item[] }[] {
 const TITULOS: [string, string][] = [
   ['/carteira/cliente', 'Ficha do cliente'],
   ['/carteira', 'Carteira de clientes'],
+  ['/importar', 'Importar arquivos'],
   ['/simulador', 'Simulador'],
   ['/relatorio', 'Relatórios'],
   ['/conta', 'Minha conta'],
@@ -64,7 +67,7 @@ function Navegacao({ aoNavegar }: { aoNavegar?: () => void }) {
       </Link>
 
       <nav aria-label="Sistema" className="flex-1 space-y-6 overflow-y-auto px-3 pb-4">
-        {grupos(pro).map((g) => (
+        {grupos(pro, tier !== 'basica').map((g) => (
           <div key={g.titulo}>
             <p className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-suave/70">{g.titulo}</p>
             <ul className="space-y-0.5">
