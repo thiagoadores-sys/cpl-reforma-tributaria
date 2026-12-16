@@ -241,7 +241,7 @@ function SimuladorAssinante() {
                 </div>
               </Secao>
               <MargemRepasse r={r} e={e} />
-              <Markup cargaAtualPct={sim.cargaAtual.pct} cargaNovaPct={r.cargaPct} ano={ano} />
+              <Markup e={e} p={p} ano={ano} />
             </div>
           </Bloqueado>
 

@@ -6,7 +6,8 @@ import { LoginModal } from './LoginModal'
 
 /** Tela para áreas exclusivas de assinantes (carteira, relatório, simulação com dados reais). */
 export function SomenteAssinantes({ titulo, descricao }: { titulo: string; descricao: string }) {
-  const { usuario } = useApp()
+  const { usuario, assinatura } = useApp()
+  const testeAcabou = assinatura?.status === 'teste'
   const [login, setLogin] = useState(false)
   return (
     <div className="container-cpl max-w-2xl py-16 text-center">
@@ -19,12 +20,18 @@ export function SomenteAssinantes({ titulo, descricao }: { titulo: string; descr
       <h1 className="mt-5 text-3xl font-bold tracking-tight">{titulo}</h1>
       <p className="mt-2 text-suave">{descricao}</p>
       <p className="mt-2 text-sm text-suave">
-        {usuario
-          ? `Sua conta (${usuario.email}) ainda não tem assinatura ativa.`
-          : 'Disponível para assinantes com login.'}
+        {usuario && testeAcabou
+          ? 'Seu teste grátis de 7 dias terminou. Assine para continuar com os seus dados.'
+          : usuario
+            ? `Sua conta (${usuario.email}) ainda não tem assinatura ativa.`
+            : 'Disponível para assinantes com login.'}
       </p>
       <div className="mt-8 flex flex-wrap justify-center gap-3">
-        <Link href="/#planos" className="btn-primario px-6 py-3">Ver planos</Link>
+        {usuario ? (
+          <Link href="/conta?aba=assinatura" className="btn-primario px-6 py-3">Assinar agora</Link>
+        ) : (
+          <Link href="/#planos" className="btn-primario px-6 py-3">Ver planos</Link>
+        )}
         <Link href="/simulador" className="btn-secundario px-6 py-3">Ver a demonstração</Link>
         {!usuario && (
           <button type="button" className="btn-fantasma px-6 py-3" onClick={() => setLogin(true)}>

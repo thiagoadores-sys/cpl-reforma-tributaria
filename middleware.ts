@@ -27,8 +27,9 @@ export async function middleware(request: NextRequest) {
   } = await supabase.auth.getUser()
 
   if (user && request.nextUrl.pathname === '/') {
-    const { data: org } = await supabase.from('organizations').select('plan_tier, subscription_status').limit(1).maybeSingle()
-    if (org?.subscription_status === 'ativa') {
+    const { data: org } = await supabase.from('organizations').select('plan_tier, subscription_status, trial_ends_at').limit(1).maybeSingle()
+    const emTeste = org?.subscription_status === 'teste' && org.trial_ends_at && new Date(org.trial_ends_at) > new Date()
+    if (org?.subscription_status === 'ativa' || emTeste) {
       const destino = request.nextUrl.clone()
       destino.pathname = org.plan_tier === 'pro' ? '/carteira' : '/simulador'
       const redirecionar = NextResponse.redirect(destino)

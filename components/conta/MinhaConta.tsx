@@ -8,7 +8,8 @@ import { ABAS_CONTA } from '@/components/MenuConta'
 import { MarcaRelatorio } from './MarcaRelatorio'
 import type { FormaPagamento, MetodoPagamento } from '@/lib/data'
 import { ORDEM, PLANOS, preco, type Ciclo, type PlanTier } from '@/lib/plans'
-import { useApp } from '@/lib/store'
+import { diasDeTeste, useApp } from '@/lib/store'
+import { BotaoPagar } from './BotaoPagar'
 import { fmtBRL2 } from '@/lib/taxEngine'
 import {
   REGRA_SENHA,
@@ -220,11 +221,18 @@ function Acesso() {
 }
 
 // ---------- Assinatura ----------
-const STATUS: Record<string, string> = { ativa: 'Ativa', pendente: 'Aguardando pagamento' }
+const STATUS: Record<string, string> = {
+  ativa: 'Ativa',
+  pendente: 'Aguardando pagamento',
+  teste: 'Teste grátis',
+  inadimplente: 'Pagamento em atraso',
+  cancelada: 'Cancelada',
+}
 const fmtDataHora = (iso: string) => (iso ? new Date(iso).toLocaleDateString('pt-BR') : '')
 
 function GerenciarAssinatura() {
   const { assinatura, pedidosAssinatura, pedirMudancaAssinatura } = useApp()
+  const diasTeste = diasDeTeste(assinatura)
   const atualTier = assinatura?.tier ?? 'basica'
   const atualCiclo = assinatura?.ciclo ?? 'mensal'
   const [tier, setTier] = useState<PlanTier>(atualTier)
@@ -279,6 +287,20 @@ function GerenciarAssinatura() {
             {assinatura.desde && <dd className="text-xs text-suave">desde {fmtDataHora(assinatura.desde)}</dd>}
           </div>
         </dl>
+        {assinatura.status !== 'ativa' && (
+          <div className="mt-4 rounded-xl border border-teal/50 bg-teal/5 p-4">
+            <p className="font-semibold">
+              {assinatura.status === 'teste' && diasTeste > 0
+                ? `Seu teste grátis termina em ${diasTeste} dia(s). Assine para não perder o acesso.`
+                : assinatura.status === 'teste'
+                  ? 'Seu teste grátis terminou. Assine para voltar a usar o sistema com os seus dados.'
+                  : assinatura.status === 'inadimplente'
+                    ? 'Há um pagamento em atraso. Regularize para manter o acesso.'
+                    : 'Sua assinatura não está ativa.'}
+            </p>
+            <div className="mt-3"><BotaoPagar rotulo={assinatura.status === 'inadimplente' ? 'Pagar agora' : undefined} /></div>
+          </div>
+        )}
         {abertos.length > 0 && (
           <div className="mt-4 rounded-xl border border-alerta/40 p-3 text-sm">
             <p className="font-semibold text-alerta">Pedidos em andamento</p>

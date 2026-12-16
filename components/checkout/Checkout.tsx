@@ -84,6 +84,9 @@ export function Checkout() {
   const [pix, setPix] = useState<{ codigo: string; status: 'aguardando' | 'verificando' | 'pago' } | null>(null)
   const [boleto, setBoleto] = useState<{ linha: string; vencimento: Date } | null>(null)
   const [termos, setTermos] = useState(false)
+  // Teste grátis de 7 dias sem cartão é o caminho padrão; pagar agora só existe na demonstração (simulado).
+  // No site publicado, o pagamento é feito depois, pela página segura do gateway (Minha conta → Assinatura).
+  const [modo, setModo] = useState<'teste' | 'pagar'>('teste')
   const [estado, setEstado] = useState<'form' | 'processando' | 'concluido'>('form')
   const [erroGeral, setErroGeral] = useState('')
 
@@ -114,7 +117,7 @@ export function Checkout() {
 
   const pagamentoOk =
     metodo === 'pix' ? pix?.status === 'pago' : metodo === 'boleto' ? Boolean(boleto) && !erroCep && validarDocumento(documento) : cartaoOk
-  const podeConfirmar = cadastroOk && pagamentoOk && termos && estado === 'form'
+  const podeConfirmar = cadastroOk && (modo === 'teste' || pagamentoOk) && termos && estado === 'form'
 
   const parcelasMax = ciclo === 'anual' ? 12 : 1
   const txid = useMemo(() => `CPL${Date.now().toString(36).toUpperCase()}`, [])
@@ -142,19 +145,22 @@ export function Checkout() {
         const { error } = await createClient().auth.signUp({
           email,
           password: senha,
-          options: { data: { nome, documento: docDig, organizacao: razao || nome, escritorio, plano: tier, ciclo } },
+          options: { data: { nome, documento: docDig, organizacao: razao || nome, escritorio, plano: tier, ciclo, teste: modo === 'teste' } },
         })
         if (error) throw new Error(error.message)
       } else {
         await new Promise((r) => setTimeout(r, 900))
       }
       const ativa = modoDemo && metodo !== 'boleto'
-      const cartaoUsado = metodo === 'credito' || metodo === 'debito'
+      const cartaoUsado = modo === 'pagar' && (metodo === 'credito' || metodo === 'debito')
+      const fimTeste = new Date(Date.now() + 7 * 86_400_000).toISOString()
       assinar(
-        { tier, ciclo, status: ativa ? 'ativa' : 'pendente', metodo, desde: new Date().toISOString() },
+        modo === 'teste'
+          ? { tier, ciclo, status: modoDemo ? 'teste' : 'pendente', fimTeste, metodo: '', desde: new Date().toISOString() }
+          : { tier, ciclo, status: ativa ? 'ativa' : 'pendente', metodo, desde: new Date().toISOString() },
         { nome, email },
         // Só bandeira, final e validade: o número completo e o CVV nunca são guardados
-        {
+        modo === 'teste' ? undefined : {
           metodo,
           ...(cartaoUsado
             ? { bandeira: bandeira(cartao.numero), final: soDigitos(cartao.numero).slice(-4), validade: cartao.validade, titular: cartao.nome.trim().toUpperCase() }
@@ -168,6 +174,33 @@ export function Checkout() {
       setErroGeral((e as Error).message || 'Não foi possível concluir. Tente novamente.')
       setEstado('form')
     }
+  }
+
+  if (estado === 'concluido' && modo === 'teste') {
+    return (
+      <div className="container-cpl max-w-2xl py-16 text-center">
+        <div aria-hidden="true" className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-teal text-3xl text-navy">✓</div>
+        <h1 className="mt-5 text-3xl font-bold">Seu teste grátis de 7 dias começou!</h1>
+        <p className="mt-2 text-suave">
+          Plano <strong className="text-texto">{plano.nome}</strong> completo, com dados reais, sem cartão. Depois do teste: {fmtBRL2(v.total)}
+          {ciclo === 'anual' ? ' por ano' : ' por mês'}.
+        </p>
+        <p className="mt-2 text-sm text-suave">
+          {modoDemo
+            ? 'Ambiente de demonstração: o teste já está ativo neste navegador.'
+            : `Confirme o e-mail que enviamos para ${email} e entre com sua senha. Para continuar depois do teste, assine em Minha conta → Assinatura.`}
+        </p>
+        <div className="mt-8 flex justify-center gap-3">
+          {modoDemo ? (
+            <button type="button" className="btn-primario" onClick={() => router.push(tier === 'pro' ? '/carteira' : '/simulador')}>
+              {tier === 'pro' ? 'Abrir a carteira' : 'Abrir o simulador'}
+            </button>
+          ) : (
+            <Link href="/" className="btn-primario">Ir para o login</Link>
+          )}
+        </div>
+      </div>
+    )
   }
 
   if (estado === 'concluido') {
@@ -231,8 +264,32 @@ export function Checkout() {
             </label>
           </section>
 
+          <section className="card" aria-labelledby="t-comeco">
+            <h2 id="t-comeco" className="font-bold">2. Como quer começar?</h2>
+            <div role="radiogroup" aria-label="Como quer começar" className="mt-3 grid gap-3 sm:grid-cols-2">
+              <button type="button" role="radio" aria-checked={modo === 'teste'} onClick={() => setModo('teste')}
+                className={`rounded-xl border p-4 text-left ${modo === 'teste' ? 'border-teal bg-teal/10' : 'border-borda hover:border-teal/50'}`}>
+                <span className="block font-semibold">7 dias grátis</span>
+                <span className="text-sm text-suave">Sem cartão. Plano completo com os seus dados; assine quando quiser.</span>
+              </button>
+              {modoDemo ? (
+                <button type="button" role="radio" aria-checked={modo === 'pagar'} onClick={() => setModo('pagar')}
+                  className={`rounded-xl border p-4 text-left ${modo === 'pagar' ? 'border-teal bg-teal/10' : 'border-borda hover:border-teal/50'}`}>
+                  <span className="block font-semibold">Assinar agora</span>
+                  <span className="text-sm text-suave">PIX, cartão ou boleto (simulados na demonstração).</span>
+                </button>
+              ) : (
+                <p className="rounded-xl border border-borda p-4 text-sm text-suave">
+                  Para assinar, comece pelo teste: o pagamento é feito depois, em <strong className="text-texto">Minha conta → Assinatura</strong>, na página segura do gateway
+                  (PIX, boleto ou cartão). Não guardamos dados de cartão.
+                </p>
+              )}
+            </div>
+          </section>
+
+          {modo === 'pagar' && (
           <section className="card" aria-labelledby="t-pagamento">
-            <h2 id="t-pagamento" className="font-bold">2. Forma de pagamento</h2>
+            <h2 id="t-pagamento" className="font-bold">3. Forma de pagamento</h2>
             <div role="tablist" aria-label="Formas de pagamento" className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
               {METODOS.map((m) => (
                 <button
@@ -345,6 +402,7 @@ export function Checkout() {
               )}
             </div>
           </section>
+          )}
         </div>
 
         <aside aria-labelledby="t-resumo" className="lg:sticky lg:top-24 lg:self-start">
@@ -384,16 +442,20 @@ export function Checkout() {
             </label>
             <ul className="space-y-1 text-xs" aria-label="Pendências">
               <li className={cadastroOk ? 'text-sucesso' : 'text-suave'}>{cadastroOk ? '✓' : '○'} Cadastro completo</li>
-              <li className={pagamentoOk ? 'text-sucesso' : 'text-suave'}>
-                {pagamentoOk ? '✓' : '○'} {metodo === 'pix' ? 'PIX confirmado' : metodo === 'boleto' ? 'Boleto gerado' : 'Cartão válido'}
-              </li>
+              {modo === 'pagar' && (
+                <li className={pagamentoOk ? 'text-sucesso' : 'text-suave'}>
+                  {pagamentoOk ? '✓' : '○'} {metodo === 'pix' ? 'PIX confirmado' : metodo === 'boleto' ? 'Boleto gerado' : 'Cartão válido'}
+                </li>
+              )}
               <li className={termos ? 'text-sucesso' : 'text-suave'}>{termos ? '✓' : '○'} Termos aceitos</li>
             </ul>
             <p aria-live="assertive" className="text-sm text-erro">{erroGeral}</p>
             <button type="button" className="btn-primario w-full py-3" disabled={!podeConfirmar} onClick={confirmar}>
-              {estado === 'processando' ? 'Processando…' : metodo === 'boleto' ? 'Finalizar pedido' : 'Confirmar assinatura'}
+              {estado === 'processando' ? 'Processando…' : modo === 'teste' ? 'Começar 7 dias grátis' : metodo === 'boleto' ? 'Finalizar pedido' : 'Confirmar assinatura'}
             </button>
-            <p className="text-center text-xs text-suave">Pagamento processado em ambiente seguro. Não armazenamos dados de cartão.</p>
+            <p className="text-center text-xs text-suave">
+              {modo === 'teste' ? `Sem cobrança agora. Depois do teste, ${fmtBRL2(v.total)}${ciclo === 'anual' ? ' por ano' : ' por mês'} se você assinar.` : 'Pagamento processado em ambiente seguro. Não armazenamos dados de cartão.'}
+            </p>
           </section>
         </aside>
       </div>

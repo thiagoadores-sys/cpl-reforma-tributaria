@@ -15,6 +15,7 @@ export interface ContaCarregada {
   tier: PlanTier
   ciclo: Ciclo
   status: string
+  fimTeste: string | null
   escritorio: boolean
   empresas: Empresa[]
   branding: { logoUrl: string; corPrimaria: string; corSecundaria: string; rodape: string } | null
@@ -56,6 +57,7 @@ export async function carregarConta(): Promise<ContaCarregada | null> {
     tier: org.plan_tier,
     ciclo: org.billing_cycle,
     status: org.subscription_status,
+    fimTeste: org.trial_ends_at,
     escritorio: org.is_accounting_firm,
     empresas: (empresas ?? []).map(deRow),
     branding: brand

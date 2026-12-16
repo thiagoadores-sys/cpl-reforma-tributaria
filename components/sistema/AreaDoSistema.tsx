@@ -2,10 +2,10 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
-import { Suspense, useEffect, useState, type ReactNode } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { MenuConta } from '@/components/MenuConta'
 import { PLANOS, inicioDoAssinante } from '@/lib/plans'
-import { useApp } from '@/lib/store'
+import { diasDeTeste, useApp } from '@/lib/store'
 
 type Icone = 'carteira' | 'importar' | 'simulador' | 'relatorio'
 
@@ -124,7 +124,8 @@ function BarraSuperior({ abrirMenu }: { abrirMenu: () => void }) {
         </div>
       </div>
       <div className="flex items-center gap-3">
-        <span className="hidden items-center gap-2 rounded-full border border-teal/30 bg-teal/5 px-3 py-1 font-mono text-[11px] text-teal md:flex">
+        <AvisoTeste />
+        <span className="hidden items-center gap-2 rounded-full border border-teal/30 bg-teal/5 px-3 py-1 font-mono text-[11px] text-teal xl:flex">
           EC 132/2023 · LC 214/2025
         </span>
         <MenuConta />
@@ -133,40 +134,50 @@ function BarraSuperior({ abrirMenu }: { abrirMenu: () => void }) {
   )
 }
 
-/** Moldura do sistema: barra lateral fixa (desktop) ou gaveta (celular) + barra superior. */
-export function AreaDoSistema({ children }: { children: ReactNode }) {
-  const [gaveta, setGaveta] = useState(false)
-  const caminho = usePathname()
-  useEffect(() => setGaveta(false), [caminho])
-
+function AvisoTeste() {
+  const { assinatura } = useApp()
+  const dias = diasDeTeste(assinatura)
+  if (assinatura?.status !== 'teste' || dias <= 0) return null
   return (
-    <div className="sistema min-h-screen">
+    <Link href="/conta?aba=assinatura" className={`rounded-full border px-3 py-1 text-xs font-semibold ${dias <= 2 ? 'border-alerta/60 text-alerta' : 'border-teal/50 text-teal'}`}>
+      Teste grátis: {dias} dia(s) · Assinar
+    </Link>
+  )
+}
+
+/** Barra lateral fixa (desktop) e gaveta (celular) do sistema. */
+export function LateralSistema({ gaveta, fechar }: { gaveta: boolean; fechar: () => void }) {
+  const caminho = usePathname()
+  useEffect(() => fechar(), [caminho]) // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <>
       <aside className="lateral no-print fixed inset-y-0 left-0 z-40 hidden w-64 lg:block">
         <Suspense fallback={null}>
           <Navegacao />
         </Suspense>
       </aside>
-
       {gaveta && (
         <div className="no-print fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu do sistema">
-          <button type="button" className="absolute inset-0 bg-black/60" aria-label="Fechar menu" onClick={() => setGaveta(false)} />
+          <button type="button" className="absolute inset-0 bg-black/60" aria-label="Fechar menu" onClick={fechar} />
           <aside className="lateral relative h-full w-72 max-w-[85vw]">
             <Suspense fallback={null}>
-              <Navegacao aoNavegar={() => setGaveta(false)} />
+              <Navegacao aoNavegar={fechar} />
             </Suspense>
           </aside>
         </div>
       )}
+    </>
+  )
+}
 
-      <div className="sistema-conteudo lg:pl-64">
-        <BarraSuperior abrirMenu={() => setGaveta(true)} />
-        <main id="conteudo" className="pb-12">{children}</main>
-        <p className="no-print px-4 pb-6 text-center text-[11px] text-suave/70 lg:px-8">
-          Simulações com parâmetros editáveis (EC 132/2023, LC 214/2025). Resultados estimados; não substituem análise técnica.{' '}
-          <Link href="/politica-de-privacidade" className="hover:text-texto">Privacidade</Link> ·{' '}
-          <Link href="/termos-de-uso" className="hover:text-texto">Termos</Link>
-        </p>
-      </div>
-    </div>
+export { BarraSuperior }
+
+export function RodapeSistema() {
+  return (
+    <p className="no-print px-4 pb-6 text-center text-[11px] text-suave/70 lg:px-8">
+      Simulações com parâmetros editáveis (EC 132/2023, LC 214/2025). Resultados estimados; não substituem análise técnica.{' '}
+      <Link href="/politica-de-privacidade" className="hover:text-texto">Privacidade</Link> ·{' '}
+      <Link href="/termos-de-uso" className="hover:text-texto">Termos</Link>
+    </p>
   )
 }

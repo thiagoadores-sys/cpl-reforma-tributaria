@@ -36,7 +36,9 @@ export interface Usuario {
 export interface Assinatura {
   tier: PlanTier
   ciclo: Ciclo
-  status: 'ativa' | 'pendente'
+  status: 'ativa' | 'pendente' | 'teste' | 'inadimplente' | 'cancelada'
+  /** Fim do teste grátis (ISO), quando status = 'teste' */
+  fimTeste?: string
   metodo: string
   desde: string
 }
@@ -145,6 +147,19 @@ interface Contexto extends Estado {
 
 const Ctx = createContext<Contexto | null>(null)
 
+/** Ativa, ou em teste grátis ainda dentro do prazo. */
+export function assinaturaValida(a: Assinatura | null | undefined, agora = Date.now()) {
+  if (!a) return false
+  if (a.status === 'ativa') return true
+  return a.status === 'teste' && Boolean(a.fimTeste) && new Date(a.fimTeste!).getTime() > agora
+}
+
+/** Dias que faltam no teste grátis (0 quando acabou ou não há teste). */
+export function diasDeTeste(a: Assinatura | null | undefined, agora = Date.now()) {
+  if (!a || a.status !== 'teste' || !a.fimTeste) return 0
+  return Math.max(0, Math.ceil((new Date(a.fimTeste).getTime() - agora) / 86_400_000))
+}
+
 export function AppProvider({ children }: { children: ReactNode }) {
   const [estado, setEstado] = useState<Estado>(INICIAL)
   const [pronto, setPronto] = useState(false)
@@ -200,7 +215,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       assinatura: {
         tier: conta.tier,
         ciclo: conta.ciclo,
-        status: conta.status === 'ativa' ? 'ativa' : 'pendente',
+        status: (['ativa', 'teste', 'inadimplente', 'cancelada'].includes(conta.status) ? conta.status : 'pendente') as Assinatura['status'],
+        fimTeste: conta.fimTeste ?? undefined,
         metodo: '',
         desde: '',
       },
@@ -486,8 +502,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     () => ({
       ...estado,
       // Só uma assinatura ATIVA (com login) libera recursos; sem ela, demonstração
-      tier: estado.assinatura?.status === 'ativa' ? estado.assinatura.tier : 'basica',
-      assinante: Boolean(estado.usuario) && estado.assinatura?.status === 'ativa',
+      // Assinatura ativa ou teste grátis dentro do prazo liberam os recursos do plano
+      tier: assinaturaValida(estado.assinatura) ? estado.assinatura!.tier : 'basica',
+      assinante: Boolean(estado.usuario) && assinaturaValida(estado.assinatura),
       pronto,
       modoDemo,
       atualizar,

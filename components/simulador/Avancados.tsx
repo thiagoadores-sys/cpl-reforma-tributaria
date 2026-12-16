@@ -1,8 +1,9 @@
 'use client'
+import { formarPreco, type LinhaPreco } from '@/lib/markup'
 import { useMemo, useState } from 'react'
 import { useApp } from '@/lib/store'
 import {
-  ANOS, PARAMS_PADRAO, SETORES, calcularMarkup, fmtBRL, fmtBRL2, fmtPct, simularAno, aliquotasDoAno,
+  ANOS, PARAMS_PADRAO, SETORES, fmtBRL, fmtBRL2, fmtPct, simularAno, aliquotasDoAno,
   type Ano, type EmpresaInput, type ResultadoAno, type TaxParams,
 } from '@/lib/taxEngine'
 import { CampoMoeda, CampoNumero, Deslizante, Kpi, Secao } from './Campos'
@@ -34,28 +35,70 @@ export function MargemRepasse({ r, e }: { r: ResultadoAno; e: EmpresaInput }) {
 }
 
 /** Simulador de markup (Intermediária). */
-export function Markup({ cargaAtualPct, cargaNovaPct, ano }: { cargaAtualPct: number; cargaNovaPct: number; ano: number }) {
+export function Markup({ e, p, ano }: { e: EmpresaInput; p: TaxParams; ano: Ano }) {
   const [custo, setCusto] = useState(100)
   const [despesas, setDespesas] = useState(15)
   const [margem, setMargem] = useState(10)
-  const hoje = calcularMarkup({ custoUnitario: custo, despesasPct: despesas, margemDesejadaPct: margem, cargaPct: cargaAtualPct })
-  const futuro = calcularMarkup({ custoUnitario: custo, despesasPct: despesas, margemDesejadaPct: margem, cargaPct: cargaNovaPct })
+  const { hoje, futuro } = useMemo(() => formarPreco(e, p, ano, custo, despesas, margem), [e, p, ano, custo, despesas, margem])
+  const b2b = e.perfil !== 'b2c'
+  const linhas: [string, (l: LinhaPreco) => string, string?][] = [
+    ['Custo (sem tributos recuperáveis)', (l) => fmtBRL2(l.custo)],
+    ['Despesas variáveis', (l) => fmtBRL2(l.despesas)],
+    ['Margem', (l) => fmtBRL2(l.margem)],
+    ['Tributos por dentro (ICMS, ISS, PIS/Cofins, DAS)', (l) => `${fmtBRL2(l.porDentro)} · ${fmtPct(l.porDentroPct)}`],
+    ['Preço sem CBS/IBS', (l) => fmtBRL2(l.precoBase), 'forte'],
+    ['CBS (por fora)', (l) => fmtBRL2(l.cbs)],
+    ['IBS (por fora)', (l) => fmtBRL2(l.ibs)],
+    ...(futuro.is > 0 ? [['Imposto Seletivo (por fora)', (l: LinhaPreco) => fmtBRL2(l.is)] as [string, (l: LinhaPreco) => string]] : []),
+    ['Preço final ao cliente', (l) => fmtBRL2(l.precoFinal), 'destaque'],
+    ['Tributos no preço final', (l) => `${fmtBRL2(l.tributosTotais)} · ${fmtPct(l.tributosPctDoFinal)}`],
+    ...(b2b
+      ? ([
+          ['Crédito que o cliente empresa recupera', (l: LinhaPreco) => fmtBRL2(l.creditoCliente)],
+          ['Custo efetivo para o cliente empresa', (l: LinhaPreco) => fmtBRL2(l.custoClienteB2B), 'forte'],
+        ] as [string, (l: LinhaPreco) => string, string][])
+      : []),
+  ]
+  const variacao = hoje.valido && futuro.valido ? ((futuro.precoFinal - hoje.precoFinal) / hoje.precoFinal) * 100 : 0
   return (
-    <Secao titulo="Simulador de markup" descricao="Preço necessário para manter a mesma margem com a nova carga.">
+    <Secao titulo="Formação de preço (markup)" descricao="Preço final com todos os tributos, para manter a mesma margem. CBS e IBS entram por fora do preço a partir de 2027.">
       <div className="grid gap-3 sm:grid-cols-3">
         <CampoMoeda rotulo="Custo unitário" valor={custo} onChange={setCusto} />
         <CampoNumero rotulo="Despesas variáveis" valor={despesas} onChange={setDespesas} passo={0.5} />
         <CampoNumero rotulo="Margem desejada" valor={margem} onChange={setMargem} passo={0.5} />
       </div>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        <Kpi rotulo={`Hoje (carga ${fmtPct(cargaAtualPct)})`} valor={hoje.valido ? fmtBRL2(hoje.preco) : 'Inviável'} detalhe={hoje.valido ? `Markup ${hoje.markup.toFixed(3)}` : 'Despesas + margem + carga ≥ 100%'} />
-        <Kpi
-          rotulo={`${ano} (carga ${fmtPct(cargaNovaPct)})`}
-          valor={futuro.valido ? fmtBRL2(futuro.preco) : 'Inviável'}
-          detalhe={futuro.valido && hoje.valido ? `Markup ${futuro.markup.toFixed(3)} · ${fmtPct(((futuro.preco - hoje.preco) / hoje.preco) * 100)} no preço` : undefined}
-          tom={futuro.valido && hoje.valido && futuro.preco > hoje.preco ? 'ruim' : 'bom'}
-        />
-      </div>
+      {!hoje.valido || !futuro.valido ? (
+        <p role="alert" className="mt-4 text-sm text-erro">Despesas + margem + tributos por dentro passam de 100%: reduza a margem ou as despesas.</p>
+      ) : (
+        <>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <Kpi rotulo="Preço final hoje" valor={fmtBRL2(hoje.precoFinal)} detalhe={`Markup ${(hoje.precoFinal / custo).toFixed(3)} sobre o custo`} />
+            <Kpi
+              rotulo={`Preço final em ${ano}`}
+              valor={fmtBRL2(futuro.precoFinal)}
+              detalhe={`Markup ${(futuro.precoFinal / custo).toFixed(3)} · ${variacao >= 0 ? '+' : ''}${fmtPct(variacao)} no preço`}
+              tom={futuro.precoFinal > hoje.precoFinal ? 'ruim' : 'bom'}
+            />
+          </div>
+          <div className="mt-4 overflow-x-auto">
+            <table className="tabela min-w-[520px]">
+              <thead><tr><th>Composição do preço</th><th className="text-right">Hoje</th><th className="text-right">{ano}</th></tr></thead>
+              <tbody>
+                {linhas.map(([rot, f, tom]) => (
+                  <tr key={rot} className={tom === 'destaque' ? 'bg-teal/5 font-semibold text-teal' : tom === 'forte' ? 'font-semibold' : ''}>
+                    <td className={tom ? '' : 'text-suave'}>{rot}</td>
+                    <td className="text-right">{f(hoje)}</td>
+                    <td className="text-right">{f(futuro)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-2 text-xs text-suave">
+            Alíquotas cheias do regime e do setor{e.reducaoMedia !== undefined ? ', com a redução média pelos produtos' : ''}; o custo já vem sem os tributos que a empresa recupera. Margem e despesas em % do preço sem CBS/IBS.
+          </p>
+        </>
+      )}
     </Secao>
   )
 }

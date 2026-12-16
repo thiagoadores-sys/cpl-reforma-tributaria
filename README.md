@@ -128,3 +128,16 @@ Siga a skill **deploy-github-vercel-supabase**: repositório no GitHub, projeto 
 - **CNAE principal** lido nos documentos sugere setor e perfil de venda (a pessoa confirma na revisão).
 - **Documentos escaneados e fotos** (PDF de imagem, JPG, PNG, WEBP): lidos por OCR no navegador com Tesseract.js 5.1.1 carregado do jsDelivr (motor e idioma português ficam em cache). Valores lidos por OCR entram com confiança menor e aviso "confira". Se o OCR não carregar (sem internet), o documento aparece como ilegível e entra na lista de pendências.
 - Pacote de teste com documentação completa: `public/exemplos/empresas-exemplo-completas.zip` (10 empresas: 4 regimes e 8 setores; `npm run empresas-exemplo`). Os testes (`npm run test:documentos`) usam o Tesseract de linha de comando quando instalado para validar a leitura de escaneados.
+
+## Teste grátis e pagamento (Asaas)
+
+- Cadastro começa com **7 dias grátis sem cartão** no plano escolhido (`organizations.subscription_status = 'teste'`, `trial_ends_at`). O RLS libera os recursos durante o teste (`org_has_tier`).
+- Pagamento: **Minha conta → Assinatura → Assinar** chama `POST /api/pagamentos/assinar`, que cria cliente e assinatura no Asaas (`billingType: UNDEFINED`: PIX, boleto ou cartão escolhidos na página segura do Asaas) e redireciona para o link da cobrança. O site nunca recebe dados de cartão.
+- Confirmação: o Asaas chama `POST /api/pagamentos/webhook` (eventos PAYMENT_CONFIRMED/RECEIVED → ativa; PAYMENT_OVERDUE → inadimplente; SUBSCRIPTION_DELETED → cancelada).
+- Variáveis na Vercel (só servidor, nunca `NEXT_PUBLIC_`): `ASAAS_API_KEY`, `ASAAS_AMBIENTE` (`sandbox` ou `producao`), `ASAAS_WEBHOOK_TOKEN`, `SUPABASE_SECRET_KEY`.
+- No painel do Asaas: Integrações → Webhooks → URL `https://<site>/api/pagamentos/webhook`, token = `ASAAS_WEBHOOK_TOKEN`, eventos de cobrança e assinatura.
+- **Não testado com uma conta Asaas real** (sem chaves neste ambiente): testar no sandbox antes de ligar em produção.
+
+## Formação de preço
+
+O markup do simulador separa tributos **por dentro** (ICMS, ISS, PIS/Cofins, DAS; alíquotas cheias) e **por fora** (CBS, IBS e Imposto Seletivo, a partir de 2027) e mostra o preço final ao cliente, os tributos no preço e o custo efetivo para o cliente empresa (preço − crédito).
