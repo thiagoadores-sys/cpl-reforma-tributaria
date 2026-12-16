@@ -11,6 +11,7 @@ import {
 } from '@/lib/taxEngine'
 import { categoriaCliente } from '@/lib/categoria'
 import { OpcoesClientes } from '@/components/OpcoesClientes'
+import { ComparadorRegimes } from '@/components/regimes/ComparadorRegimes'
 import { MargemRepasse, Markup, Parametros, SimplesHibrido, SplitPayment } from './Avancados'
 import { Deslizante, Kpi, Secao } from './Campos'
 import { textoPendencia } from '@/lib/documentos/extracao'
@@ -242,6 +243,10 @@ function SimuladorAssinante() {
               <MargemRepasse r={r} e={e} />
               <Markup cargaAtualPct={sim.cargaAtual.pct} cargaNovaPct={r.cargaPct} ano={ano} />
             </div>
+          </Bloqueado>
+
+          <Bloqueado minimo="intermediaria" titulo="Comparação de regimes">
+            <ComparadorRegimes e={e} p={p} anoInicial={ano} />
           </Bloqueado>
 
           <Bloqueado minimo="pro" titulo="Simples Híbrido e split payment">

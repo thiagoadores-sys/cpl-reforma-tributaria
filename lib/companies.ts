@@ -21,6 +21,8 @@ export interface Empresa {
   /** Lidos de documentos (DRE / Extrato do Simples), quando houver */
   margemAtualPct?: number
   dasEfetivo?: number
+  /** Redução média de CBS/IBS (%) pelos produtos (NCM) das notas */
+  reducaoMedia?: number
   /** Dados que não vieram dos documentos: a simulação usa estimativa nesses pontos */
   pendencias?: Pendencia[]
 }
@@ -39,6 +41,7 @@ export function paraInput(emp: Empresa, base: EmpresaInput = EMPRESA_PADRAO): Em
     simplesHibrido: emp.simplesHibrido,
     ressarcimentoRecente: emp.ressarcimentoRecente,
     reducao: emp.reducao,
+    reducaoMedia: emp.reducaoMedia,
     isAplicavel: emp.isAplicavel,
     margemAtualPct: emp.margemAtualPct ?? base.margemAtualPct,
     // Alíquota efetiva real do DAS (Extrato do Simples) substitui a média do setor

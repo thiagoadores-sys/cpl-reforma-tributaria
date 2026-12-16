@@ -2,6 +2,7 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { AlertasCarteira } from '@/components/AlertasCarteira'
 import { Bloqueado } from '@/components/Bloqueado'
 import { ImportarDocumentos, PedirDocumentos } from '@/components/ImportarDocumentos'
 import { mensagemPedido } from '@/lib/documentos/extracao'
@@ -32,6 +33,7 @@ export function Carteira() {
       <p className="mb-6 text-sm text-suave">Gestão multi-CNPJ, importação em lote e acesso rápido ao simulador.</p>
       <Bloqueado minimo="pro" titulo="Carteira multi-CNPJ e importação em lote">
         <div className="space-y-6">
+          <AlertasCarteira />
           <ListaEmpresas />
           <Pendentes />
           <section className="card flex flex-wrap items-center justify-between gap-4">

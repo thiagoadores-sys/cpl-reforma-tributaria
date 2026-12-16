@@ -172,6 +172,8 @@ export interface EmpresaInput {
   simplesHibrido: boolean
   ressarcimentoRecente: boolean
   reducao: Reducao
+  /** Redução média ponderada (%) calculada pelos produtos (NCM) das notas; quando existe, substitui `reducao` */
+  reducaoMedia?: number
   isAplicavel: boolean
   splitPayment: boolean
   prazoMedioDias: number // prazo médio entre recebimento e recolhimento hoje
@@ -288,7 +290,7 @@ export function simularAno(e: EmpresaInput, p: TaxParams, ano: Ano, atual?: Comp
   const base = atual ?? cargaRegimeAtual(e, p)
   const s = premissasDe(e)
   const c = zero()
-  const fatorReducao = 1 - e.reducao / 100
+  const fatorReducao = 1 - clamp(e.reducaoMedia ?? e.reducao) / 100
   const aprov = (clamp(e.pctFornecedoresCredito) / 100) * (1 - clamp(e.perdaCreditoPct) / 100)
   const taxaPlena = (a.cbs + a.ibs) / 100
 

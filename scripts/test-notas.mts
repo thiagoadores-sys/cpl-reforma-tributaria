@@ -73,3 +73,13 @@ assert.equal(mDistrib.resultado.canceladas.length, 1, 'cancelamento aplicado no 
 const mOutro = mesclarNotas([], dist.porCliente.get('31415926')!)
 assert.equal(mOutro.resultado.canceladas.length, 0, 'cancelamento de outro cliente não afeta este')
 console.log(`Lote de todos os clientes OK — ${dist.porCliente.size} clientes, ${dist.semCliente.length} grupo(s) sem cliente`)
+
+// Produtos (NCM): redução média ponderada e Imposto Seletivo
+assert.ok(r.produtos, 'notas com itens geram o resumo de produtos')
+const arroz = r.produtos!.linhas.find((l) => l.ncm === '10063021')!
+assert.equal(arroz.reducao, 100, 'arroz: cesta básica, alíquota zero')
+assert.ok(r.produtos!.linhas.find((l) => l.ncm === '22021000')!.seletivo, 'refrigerante: Imposto Seletivo')
+// mix: arroz 24% + feijão 16% + óleo 10% + café 12% = 62% com alíquota zero → redução média ≈ 62%
+assert.ok(Math.abs(r.produtos!.reducaoMedia - 62) < 1.5, `redução média ${r.produtos!.reducaoMedia}`)
+assert.ok(Math.abs(r.produtos!.pctSeletivo - 20) < 1.5)
+console.log(`Produtos OK — redução média ${r.produtos!.reducaoMedia}%, Imposto Seletivo em ${r.produtos!.pctSeletivo.toFixed(1)}% das vendas`)

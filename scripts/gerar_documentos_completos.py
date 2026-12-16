@@ -55,6 +55,13 @@ EMPRESAS = [
          cnae="0115-6/00", desc="Cultivo de soja", receita=48_000_000, compras=26_000_000, margem=0.11, venda="nfe",
          rotulo="Compras de insumos"),
 ]
+# Produtos vendidos (NCM) por empresa que emite NF-e/NFC-e
+MIX = {
+    "02-Simples - Comercio varejista": [("61091000", "CAMISETA ALGODAO", 0.45), ("62034200", "CALCA JEANS", 0.35), ("64039990", "CALCADO COURO", 0.20)],
+    "08-Real - Industria (metalurgia)": [("73089010", "ESTRUTURA METALICA", 0.80), ("73181500", "PARAFUSOS", 0.20)],
+    "09-Real - Comercio atacadista": nf.MIX_ALIMENTOS,
+    "10-Real - Agro (soja)": [("12019000", "SOJA EM GRAO", 0.85), ("10059010", "MILHO EM GRAO", 0.15)],
+}
 REGIME_TEXTO = {"mei": "Microempreendedor Individual (MEI)", "simples": "Simples Nacional", "presumido": "Lucro Presumido", "real": "Lucro Real"}
 
 
@@ -139,10 +146,10 @@ def notas(e):
             if e["venda"] == "nfe":
                 c = random.choice(clientes)
                 ch = nf.chave("35", d, cli, "55", 1, n)
-                arquivos[f"vendas/{ch}-nfe.xml"] = nf.nfe(ch, "55", n, d, 1, 1, eu, c, 3, v)
+                arquivos[f"vendas/{ch}-nfe.xml"] = nf.nfe(ch, "55", n, d, 1, 1, eu, c, 3, v, itens=MIX.get(e["pasta"]))
             elif e["venda"] == "nfce":
                 ch = nf.chave("35", d, cli, "65", 1, n)
-                arquivos[f"vendas/{ch}-nfce.xml"] = nf.nfe(ch, "65", n, d, 1, 1, eu, None, 1, v)
+                arquivos[f"vendas/{ch}-nfce.xml"] = nf.nfe(ch, "65", n, d, 1, 1, eu, None, 1, v, itens=MIX.get(e["pasta"]))
             else:
                 toma = (cpf_aleatorio(), f"Cliente Pessoa Fisica {n}") if e["venda"] == "nfse_pf" else random.choice(clientes)
                 ch = "3550308" + "2" + cli + f"26{mes:02d}" + f"{n:013d}" + f"{random.randint(0, 9_999_999_999):010d}"

@@ -41,13 +41,18 @@ CLIENTES = [(cnpj_aleatorio(), n) for n in [
     "Exemplo Supermercados Ltda", "Mercado Exemplo do Bairro Ltda", "Exemplo Atacarejo S.A.",
     "Restaurante Exemplo Ltda", "Exemplo Padaria e Confeitaria Ltda", "Exemplo Hotelaria Ltda",
     "Cantina Escolar Exemplo Ltda", "Exemplo Mercearia ME"]]
+# Mix de produtos de um distribuidor de alimentos (cesta básica, padrão e Imposto Seletivo)
+MIX_ALIMENTOS = [
+    ("10063021", "ARROZ TIPO 1 5KG", 0.24), ("07133319", "FEIJAO CARIOCA 1KG", 0.16), ("15079011", "OLEO DE SOJA 900ML", 0.10),
+    ("09012100", "CAFE TORRADO E MOIDO 500G", 0.12), ("19053100", "BISCOITO RECHEADO 130G", 0.18), ("22021000", "REFRIGERANTE 2L", 0.20),
+]
 FORNECEDORES = [(cnpj_aleatorio(), n, crt) for n, crt in [
     ("Exemplo Alimentos Industriais S.A.", 3), ("Exemplo Laticínios Ltda", 3), ("Exemplo Bebidas S.A.", 3),
     ("Exemplo Grãos e Cereais Ltda", 3), ("Exemplo Embalagens Ltda", 3), ("Exemplo Frigorífico Ltda", 3),
     ("Sítio Exemplo Hortifrúti ME", 1), ("Exemplo Distribuidora Regional ME", 1), ("Exemplo Doces Artesanais ME", 1)]]
 
 
-def nfe(ch, mod, nnf, data, tpnf, fin, emit, dest, crt_emit, vnf, ibscbs=True, cstat="100"):
+def nfe(ch, mod, nnf, data, tpnf, fin, emit, dest, crt_emit, vnf, ibscbs=True, cstat="100", itens=None):
     """emit/dest: (cnpj, nome)"""
     icms = round(vnf * 0.12, 2)
     pis = round(vnf * 0.0165, 2)
@@ -56,13 +61,21 @@ def nfe(ch, mod, nnf, data, tpnf, fin, emit, dest, crt_emit, vnf, ibscbs=True, c
     ibs = round(vnf * 0.001, 2)
     dest_xml = "" if dest is None else (
         f"<dest><CNPJ>{dest[0]}</CNPJ><xNome>{dest[1]}</xNome><indIEDest>1</indIEDest></dest>")
+    # itens: [(ncm, descrição, fração do total)] -> <det> com NCM e valor de cada produto
+    dets = ""
+    if itens:
+        resto = round(vnf, 2)
+        for k, (ncm, desc, frac) in enumerate(itens, start=1):
+            v = resto if k == len(itens) else round(vnf * frac, 2)
+            resto = round(resto - v, 2)
+            dets += f"<det nItem=\"{k}\"><prod><cProd>{k:04d}</cProd><xProd>{desc}</xProd><NCM>{ncm}</NCM><CFOP>5102</CFOP><vProd>{v:.2f}</vProd></prod></det>"
     grupo = (f"<IBSCBSTot><vBCIBSCBS>{vnf:.2f}</vBCIBSCBS><gIBS><gIBSUF><vIBSUF>{ibs:.2f}</vIBSUF></gIBSUF>"
              f"<vIBS>{ibs:.2f}</vIBS></gIBS><gCBS><vCBS>{cbs:.2f}</vCBS></gCBS></IBSCBSTot>") if ibscbs else ""
     return f"""<?xml version="1.0" encoding="UTF-8"?>
 <nfeProc xmlns="http://www.portalfiscal.inf.br/nfe" versao="4.00"><NFe><infNFe Id="NFe{ch}" versao="4.00">
 <ide><cUF>35</cUF><natOp>{'Devolucao' if fin == 4 else 'Venda de mercadoria'}</natOp><mod>{mod}</mod><serie>1</serie><nNF>{nnf}</nNF>
 <dhEmi>{data:%Y-%m-%d}T10:{random.randint(10, 59)}:00-03:00</dhEmi><tpNF>{tpnf}</tpNF><finNFe>{fin}</finNFe></ide>
-<emit><CNPJ>{emit[0]}</CNPJ><xNome>{emit[1]}</xNome><CRT>{crt_emit}</CRT></emit>{dest_xml}
+<emit><CNPJ>{emit[0]}</CNPJ><xNome>{emit[1]}</xNome><CRT>{crt_emit}</CRT></emit>{dest_xml}{dets}
 <total><ICMSTot><vBC>{vnf:.2f}</vBC><vICMS>{icms:.2f}</vICMS><vST>0.00</vST><vIPI>0.00</vIPI><vPIS>{pis:.2f}</vPIS><vCOFINS>{cofins:.2f}</vCOFINS><vNF>{vnf:.2f}</vNF></ICMSTot>{grupo}</total>
 </infNFe></NFe><protNFe versao="4.00"><infProt><chNFe>{ch}</chNFe><cStat>{cstat}</cStat></infProt></protNFe></nfeProc>"""
 
@@ -101,7 +114,7 @@ def principal():
             c = random.choice(CLIENTES)
             v = round(random.uniform(300_000, 490_000) * sazonal, 2)
             ch = chave("35", d, CLIENTE, "55", 1, nnf_venda)
-            arquivos[f"vendas/{ch}-nfe.xml"] = nfe(ch, "55", nnf_venda, d, 1, 1, (CLIENTE, NOME_CLIENTE), c, 3, v)
+            arquivos[f"vendas/{ch}-nfe.xml"] = nfe(ch, "55", nnf_venda, d, 1, 1, (CLIENTE, NOME_CLIENTE), c, 3, v, itens=MIX_ALIMENTOS)
             if mes == 11 and cancelar is None:
                 cancelar = ch
             if mes == 9 and devolver is None:

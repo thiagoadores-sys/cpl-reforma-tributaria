@@ -1,6 +1,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { AreaPublica } from '@/components/AreaPublica'
+import { Informativos } from '@/components/home/Informativos'
 import { PricingTable } from '@/components/PricingTable'
 
 const CRONOGRAMA = [
@@ -86,6 +87,8 @@ export default function Home() {
           </ol>
         </div>
       </section>
+
+      <Informativos />
 
       {DEPOIMENTOS.length > 0 && (
         <section className="container-cpl py-16" aria-labelledby="titulo-prova">

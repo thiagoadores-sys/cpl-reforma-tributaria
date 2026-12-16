@@ -6,6 +6,7 @@ import { Importacao } from '@/components/Carteira'
 import { EnviarNotas } from '@/components/cliente/FichaCliente'
 import { ImportarDocumentos } from '@/components/ImportarDocumentos'
 import { OpcoesClientes } from '@/components/OpcoesClientes'
+import { ConfirmarAtualizacao } from './ConfirmarAtualizacao'
 import { SomenteAssinantes } from '@/components/SomenteAssinantes'
 import { paraInput } from '@/lib/companies'
 import { depsNavegador } from '@/lib/documentos/navegador'
@@ -231,6 +232,7 @@ function NotasDeTodos({ voltar }: { voltar: () => void }) {
     semCliente: { docs: string[]; arquivos: number }[]
     ignorados: { arquivo: string; motivo: string }[]
     cancelSemNota: number
+    chave: number
   } | null>(null)
 
   async function processar(arquivos: FileList | File[]) {
@@ -259,6 +261,7 @@ function NotasDeTodos({ voltar }: { voltar: () => void }) {
         semCliente: dist.semCliente,
         ignorados: [...dist.ignorados, ...ignoradosLeitura],
         cancelSemNota: Math.max(0, dist.cancelamentos - aplicadas.size),
+        chave: Date.now(),
       })
     } catch {
       setErro('Não foi possível ler ou salvar as notas. Confira se são XML de notas fiscais ou ZIPs com eles.')
@@ -310,6 +313,7 @@ function NotasDeTodos({ voltar }: { voltar: () => void }) {
             <p className="font-semibold">
               {total > 0 ? `${total.toLocaleString('pt-BR')} notas novas em ${res.clientes.filter((c) => c.novas).length} cliente(s).` : 'Nenhuma nota nova.'}
             </p>
+            <ConfirmarAtualizacao key={res.chave} ids={res.clientes.map((c) => c.id)} />
             {res.clientes.length > 0 && (
               <div className="overflow-x-auto">
                 <table className="tabela min-w-[560px]">

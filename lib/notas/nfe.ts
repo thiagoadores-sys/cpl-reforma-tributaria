@@ -1,3 +1,4 @@
+import { tratamentoNcm } from './ncm'
 /**
  * Leitura de notas fiscais eletrônicas (XML) e consolidação da "vida financeira" do cliente.
  * - NF-e (modelo 55) e NFC-e (modelo 65), com ou sem envelope nfeProc
@@ -32,6 +33,14 @@ export interface NotaFiscal {
   /** Regime do emitente nas compras (CRT): 1 Simples, 2 Simples excesso, 3 normal, 4 MEI */
   crtEmitente: number | null
   tributos: Tributos
+  /** Itens da NF-e/NFC-e somados por NCM (para o tratamento por produto) */
+  itens?: ItemNcm[]
+}
+
+export interface ItemNcm {
+  ncm: string
+  descricao: string
+  valor: number
 }
 
 export type Lido =
@@ -122,6 +131,15 @@ function lerNFe(xml: string, cliente: string): Lido {
     return { tipo: 'ignorado', motivo: 'Nota de outro CNPJ (o cliente não é emitente nem destinatário).' }
   }
 
+  const porNcm = new Map<string, ItemNcm>()
+  for (const m of inf.matchAll(/<(?:\w+:)?det\b[^>]*>([\s\S]*?)<\/(?:\w+:)?det>/g)) {
+    const prod = bloco(m[1], 'prod')
+    const ncm = texto(prod, 'NCM').replace(/\D/g, '')
+    if (!ncm) continue
+    const it = porNcm.get(ncm) ?? { ncm, descricao: texto(prod, 'xProd').slice(0, 80), valor: 0 }
+    it.valor += numero(prod, 'vProd')
+    porNcm.set(ncm, it)
+  }
   const tot = bloco(inf, 'ICMSTot')
   const ibscbs = bloco(inf, 'IBSCBSTot')
   const crt = Number(texto(emit, 'CRT'))
@@ -149,6 +167,7 @@ function lerNFe(xml: string, cliente: string): Lido {
         cbs: numero(bloco(ibscbs, 'gCBS'), 'vCBS'),
         ibs: numero(bloco(ibscbs, 'gIBS'), 'vIBS'),
       },
+      ...(porNcm.size ? { itens: [...porNcm.values()].map((i) => ({ ...i, valor: Math.round(i.valor * 100) / 100 })) } : {}),
     },
   }
 }
@@ -275,6 +294,16 @@ export interface Resumo {
   tributosVendas: Tributos
   maioresClientes: { nome: string; doc: string; valor: number; pct: number }[]
   maioresFornecedores: { nome: string; doc: string; valor: number; pct: number; simples: boolean }[]
+  produtos: ResumoProdutos | null
+}
+
+export interface ResumoProdutos {
+  /** Redução média de CBS/IBS ponderada pelo valor vendido de cada NCM (%) */
+  reducaoMedia: number
+  pctComReducao: number
+  pctSeletivo: number
+  totalItens: number
+  linhas: { ncm: string; descricao: string; valor: number; pct: number; reducao: number; grupo: string; seletivo: boolean }[]
 }
 
 const mesDe = (d: string) => d.slice(0, 7)
@@ -337,7 +366,36 @@ export function resumir(notas: NotaFiscal[]): Resumo | null {
       .slice(0, 5)
       .map((x) => ({ ...x, pct: total > 0 ? (x.valor / total) * 100 : 0 }))
 
+  // Produtos vendidos (NCM), ponderados pelo valor, nos 12 meses
+  const porNcm = new Map<string, { ncm: string; descricao: string; valor: number }>()
+  for (const n of janela) {
+    if (n.tipo !== 'venda' || !n.itens) continue
+    for (const it of n.itens) {
+      const x = porNcm.get(it.ncm) ?? { ncm: it.ncm, descricao: it.descricao, valor: 0 }
+      x.valor += it.valor
+      porNcm.set(it.ncm, x)
+    }
+  }
+  let produtos: ResumoProdutos | null = null
+  const totalItens = [...porNcm.values()].reduce((s, x) => s + x.valor, 0)
+  if (totalItens > 0) {
+    const linhas = [...porNcm.values()]
+      .map((x) => {
+        const t = tratamentoNcm(x.ncm)
+        return { ...x, pct: (x.valor / totalItens) * 100, reducao: t.reducao, grupo: t.grupo, seletivo: Boolean(t.seletivo) }
+      })
+      .sort((a, b) => b.valor - a.valor)
+    produtos = {
+      reducaoMedia: Math.round((linhas.reduce((s, l) => s + l.valor * l.reducao, 0) / totalItens) * 10) / 10,
+      pctComReducao: (linhas.filter((l) => l.reducao > 0).reduce((s, l) => s + l.valor, 0) / totalItens) * 100,
+      pctSeletivo: (linhas.filter((l) => l.seletivo).reduce((s, l) => s + l.valor, 0) / totalItens) * 100,
+      totalItens,
+      linhas,
+    }
+  }
+
   return {
+    produtos,
     meses: meses.slice(primeiroComNota),
     mesesCobertos,
     vendas,

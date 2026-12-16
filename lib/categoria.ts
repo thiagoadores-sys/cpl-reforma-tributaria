@@ -34,12 +34,14 @@ export function categoriaCliente(e: EmpresaInput): Categoria {
     tratamento = { titulo: 'Regime regular de CBS/IBS', texto: 'Não cumulativo: débito nas vendas menos crédito amplo nas compras.' }
   }
 
-  marcadores.push(
+  if (e.reducaoMedia !== undefined) {
+    marcadores.push({ texto: `Redução média de ${e.reducaoMedia.toLocaleString('pt-BR')}% pelos produtos das notas`, tom: 'destaque' })
+  } else marcadores.push(
     e.reducao > 0
       ? { texto: e.reducao === 100 ? 'Alíquota zero (redução de 100%)' : `Alíquota reduzida em ${e.reducao}%`, tom: 'destaque' }
       : { texto: 'Alíquota padrão de CBS/IBS', tom: 'neutro' }
   )
-  if (e.reducao === 0 && SETORES[e.setor].reducaoSugerida > 0) {
+  if (e.reducaoMedia === undefined && e.reducao === 0 && SETORES[e.setor].reducaoSugerida > 0) {
     marcadores.push({ texto: `Setor pode ter redução de ${SETORES[e.setor].reducaoSugerida}%: confira o enquadramento`, tom: 'alerta' })
   }
   if (e.isAplicavel) marcadores.push({ texto: 'Sujeito ao Imposto Seletivo', tom: 'alerta' })

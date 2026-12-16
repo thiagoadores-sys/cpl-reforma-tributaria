@@ -38,6 +38,7 @@ const deRow = (r: CompanyRow): Empresa => ({
   isAplicavel: r.selective_tax_applicable,
   margemAtualPct: r.net_margin_pct ?? undefined,
   dasEfetivo: r.simples_effective_rate ?? undefined,
+  reducaoMedia: r.weighted_reduction ?? undefined,
   pendencias: Array.isArray(r.missing_documents) ? (r.missing_documents as unknown as Pendencia[]) : [],
 })
 
@@ -119,6 +120,7 @@ export async function atualizarEmpresaNoBanco(id: string, e: Partial<Empresa>) {
   if (e.faturamento !== undefined) mudancas.annual_revenue = e.faturamento
   if (e.compras !== undefined) mudancas.eligible_purchases = e.compras
   if (e.pctFornecedoresCredito !== undefined) mudancas.credit_supplier_ratio = e.pctFornecedoresCredito
+  if ('reducaoMedia' in e) mudancas.weighted_reduction = e.reducaoMedia ?? null
   const { error } = await createClient().from('companies').update(mudancas).eq('id', id)
   if (error) throw new Error(error.message)
 }
@@ -136,6 +138,7 @@ const deNota = (r: InvoiceRow): NotaFiscal => ({
   contraparteNome: r.counterpart_name ?? '',
   crtEmitente: r.issuer_crt,
   tributos: { icms: 0, pis: 0, cofins: 0, ipi: 0, iss: 0, cbs: 0, ibs: 0, ...(r.taxes as Partial<Tributos>) },
+  ...(Array.isArray(r.items) && r.items.length ? { itens: r.items as unknown as NotaFiscal['itens'] } : {}),
 })
 
 export async function carregarNotas(companyId: string): Promise<NotaFiscal[]> {
@@ -172,6 +175,7 @@ export async function salvarNotas(orgId: string, companyId: string, novas: NotaF
     counterpart_name: n.contraparteNome.slice(0, 160) || null,
     issuer_crt: n.crtEmitente,
     taxes: n.tributos as unknown as NonNullable<Json>,
+    items: (n.itens ?? []) as unknown as NonNullable<Json>,
   }))
   for (let i = 0; i < linhas.length; i += 500) {
     const { error } = await supabase.from('invoices').upsert(linhas.slice(i, i + 500), { onConflict: 'company_id,access_key', ignoreDuplicates: true })

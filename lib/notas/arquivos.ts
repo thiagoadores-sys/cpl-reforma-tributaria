@@ -98,7 +98,12 @@ export async function distribuirNotas(
         await abrir(f.name, await f.async('uint8array'), nivel + 1)
       }
     } else {
-      r.ignorados.push({ arquivo: nome, motivo: /\.pdf$/i.test(nome) ? 'PDF (DANFE) não traz os dados completos: envie o XML.' : 'Formato não aceito (use .xml ou .zip).' })
+      r.ignorados.push({
+        arquivo: nome,
+        motivo: /\.pdf$/i.test(nome)
+          ? 'PDF não entra como nota: documentos contábeis vão na aba Clientes, e notas fiscais precisam do XML.'
+          : 'Formato não aceito (use .xml ou .zip).',
+      })
     }
   }
   for (const e of entradas) await abrir(e.nome, e.bytes, 0)

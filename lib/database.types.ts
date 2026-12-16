@@ -124,6 +124,7 @@ export type Database = {
           simples_effective_rate: number | null
           tax_regime: Database["public"]["Enums"]["tax_regime"]
           trade_name: string
+          weighted_reduction: number | null
         }
         ComputedFields: never
         Insert: {
@@ -148,6 +149,7 @@ export type Database = {
           simples_effective_rate?: number | null
           tax_regime: Database["public"]["Enums"]["tax_regime"]
           trade_name: string
+          weighted_reduction?: number | null
         }
         Update: {
           annual_revenue?: number
@@ -171,6 +173,7 @@ export type Database = {
           simples_effective_rate?: number | null
           tax_regime?: Database["public"]["Enums"]["tax_regime"]
           trade_name?: string
+          weighted_reduction?: number | null
         }
         Relationships: [
           {
@@ -193,6 +196,7 @@ export type Database = {
           id: string
           issue_date: string
           issuer_crt: number | null
+          items: NonNullable<Json>
           kind: string
           model: string
           number: string | null
@@ -211,6 +215,7 @@ export type Database = {
           id?: string
           issue_date: string
           issuer_crt?: number | null
+          items?: NonNullable<Json>
           kind: string
           model: string
           number?: string | null
@@ -228,6 +233,7 @@ export type Database = {
           id?: string
           issue_date?: string
           issuer_crt?: number | null
+          items?: NonNullable<Json>
           kind?: string
           model?: string
           number?: string | null
@@ -286,30 +292,39 @@ export type Database = {
         Row: {
           billing_cycle: Database["public"]["Enums"]["billing_cycle"]
           created_at: string
+          gateway_customer_id: string | null
+          gateway_subscription_id: string | null
           id: string
           is_accounting_firm: boolean
           name: string
           plan_tier: Database["public"]["Enums"]["plan_tier"]
           subscription_status: Database["public"]["Enums"]["subscription_status"]
+          trial_ends_at: string | null
         }
         ComputedFields: never
         Insert: {
           billing_cycle?: Database["public"]["Enums"]["billing_cycle"]
           created_at?: string
+          gateway_customer_id?: string | null
+          gateway_subscription_id?: string | null
           id?: string
           is_accounting_firm?: boolean
           name: string
           plan_tier?: Database["public"]["Enums"]["plan_tier"]
           subscription_status?: Database["public"]["Enums"]["subscription_status"]
+          trial_ends_at?: string | null
         }
         Update: {
           billing_cycle?: Database["public"]["Enums"]["billing_cycle"]
           created_at?: string
+          gateway_customer_id?: string | null
+          gateway_subscription_id?: string | null
           id?: string
           is_accounting_firm?: boolean
           name?: string
           plan_tier?: Database["public"]["Enums"]["plan_tier"]
           subscription_status?: Database["public"]["Enums"]["subscription_status"]
+          trial_ends_at?: string | null
         }
         Relationships: []
       }
@@ -538,7 +553,12 @@ export type Database = {
       member_role: "owner" | "admin" | "member"
       payment_method: "pix" | "credito" | "debito" | "boleto"
       plan_tier: "basica" | "intermediaria" | "pro"
-      subscription_status: "pendente" | "ativa" | "inadimplente" | "cancelada"
+      subscription_status:
+        | "pendente"
+        | "ativa"
+        | "inadimplente"
+        | "cancelada"
+        | "teste"
       tax_regime: "mei" | "simples" | "presumido" | "real"
     }
     CompositeTypes: {
@@ -672,7 +692,13 @@ export const Constants = {
       member_role: ["owner", "admin", "member"],
       payment_method: ["pix", "credito", "debito", "boleto"],
       plan_tier: ["basica", "intermediaria", "pro"],
-      subscription_status: ["pendente", "ativa", "inadimplente", "cancelada"],
+      subscription_status: [
+        "pendente",
+        "ativa",
+        "inadimplente",
+        "cancelada",
+        "teste",
+      ],
       tax_regime: ["mei", "simples", "presumido", "real"],
     },
   },

@@ -2,10 +2,13 @@
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { ConfirmarAtualizacao } from '@/components/importar/ConfirmarAtualizacao'
 import { SomenteAssinantes } from '@/components/SomenteAssinantes'
 import { paraInput, type Empresa } from '@/lib/companies'
 import { depsNavegador } from '@/lib/documentos/navegador'
 import { lerArquivosDeNotas } from '@/lib/notas/arquivos'
+import { fmtNcm } from '@/lib/notas/ncm'
+import { propostaDasNotas } from '@/lib/notas/proposta'
 import { ROTULO_TIPO, resumir, type NotaFiscal, type Resumo, type ResultadoEnvio, type TipoNota } from '@/lib/notas/nfe'
 import { useApp } from '@/lib/store'
 import { REGIMES, SETORES, fmtBRL, fmtPct, simularAno } from '@/lib/taxEngine'
@@ -93,6 +96,7 @@ export function FichaCliente() {
             <Concentracao titulo="Maiores fornecedores (compras 12 meses)" itens={resumo.maioresFornecedores} />
           </div>
           <TributosDestacados r={resumo} />
+          <ProdutosVendidos r={resumo} />
           <ListaNotas notas={lista} />
         </>
       ) : (
@@ -208,21 +212,17 @@ function GraficoMensal({ r }: { r: Resumo }) {
 function AtualizarCadastro({ emp, r }: { emp: Empresa; r: Resumo }) {
   const { atualizarEmpresa, params, entrada } = useApp()
   const [estado, setEstado] = useState<'' | 'salvando' | 'ok' | 'erro'>('')
-  const novo = {
-    faturamento: Math.round(r.vendasAnualizadas),
-    compras: Math.round(r.comprasAnualizadas),
-    pctFornecedoresCredito: r.pctComprasComCredito !== null ? Math.round(r.pctComprasComCredito) : emp.pctFornecedoresCredito,
-  }
-  const igual =
-    novo.faturamento === Math.round(emp.faturamento) &&
-    novo.compras === Math.round(emp.compras) &&
-    novo.pctFornecedoresCredito === Math.round(emp.pctFornecedoresCredito)
+  const { mudou, ...novo } = propostaDasNotas(emp, r)
+  const igual = !mudou
   const antes = simularAno(paraInput(emp, entrada), params, 2033)
   const depois = simularAno(paraInput({ ...emp, ...novo }, entrada), params, 2033)
   const linhas = [
     { rotulo: 'Faturamento anual', hoje: fmtBRL(emp.faturamento), notas: fmtBRL(novo.faturamento) },
     { rotulo: 'Compras com crédito', hoje: fmtBRL(emp.compras), notas: fmtBRL(novo.compras) },
     { rotulo: 'Fornecedores que geram crédito', hoje: fmtPct(emp.pctFornecedoresCredito, 0), notas: fmtPct(novo.pctFornecedoresCredito, 0) },
+    ...(novo.reducaoMedia !== undefined
+      ? [{ rotulo: 'Redução média pelos produtos', hoje: emp.reducaoMedia !== undefined ? fmtPct(emp.reducaoMedia) : `${emp.reducao}% (setor)`, notas: fmtPct(novo.reducaoMedia) }]
+      : []),
     { rotulo: 'Variação da carga em 2033', hoje: fmtBRL(antes.delta), notas: fmtBRL(depois.delta) },
   ]
 
@@ -325,6 +325,66 @@ function TributosDestacados({ r }: { r: Resumo }) {
   )
 }
 
+function ProdutosVendidos({ r }: { r: Resumo }) {
+  const [todos, setTodos] = useState(false)
+  const pr = r.produtos
+  if (!pr) {
+    return (
+      <section className="card">
+        <h2 className="font-bold">Produtos vendidos (NCM)</h2>
+        <p className="mt-1 text-sm text-suave">
+          As notas deste cliente não trazem itens com NCM (por exemplo, NFS-e de serviços). O tratamento de CBS/IBS segue o setor.
+        </p>
+      </section>
+    )
+  }
+  const linhas = todos ? pr.linhas : pr.linhas.slice(0, 8)
+  return (
+    <section className="card" aria-labelledby="titulo-produtos">
+      <h2 id="titulo-produtos" className="font-bold">Produtos vendidos (NCM)</h2>
+      <p className="text-sm text-suave">Cada NCM com o tratamento de CBS/IBS previsto na LC 214/2025 (principais itens dos anexos).</p>
+      <dl className="mt-3 grid gap-3 sm:grid-cols-3">
+        <div className="rounded-xl border border-teal/40 bg-teal/5 p-3">
+          <dt className="text-xs text-suave">Redução média pelos produtos</dt>
+          <dd className="text-2xl font-bold text-teal">{fmtPct(pr.reducaoMedia)}</dd>
+          <dd className="text-xs text-suave">ponderada pelo valor vendido</dd>
+        </div>
+        <div className="rounded-xl bg-painel-2 p-3"><dt className="text-xs text-suave">Vendas com alíquota reduzida ou zero</dt><dd className="text-2xl font-bold">{fmtPct(pr.pctComReducao)}</dd></div>
+        <div className="rounded-xl bg-painel-2 p-3"><dt className="text-xs text-suave">Vendas sujeitas ao Imposto Seletivo</dt><dd className={`text-2xl font-bold ${pr.pctSeletivo > 0 ? 'text-alerta' : ''}`}>{fmtPct(pr.pctSeletivo)}</dd></div>
+      </dl>
+      <div className="mt-4 overflow-x-auto">
+        <table className="tabela min-w-[640px]">
+          <thead><tr><th>NCM</th><th>Produto</th><th>Tratamento</th><th className="text-right">Vendas</th><th className="text-right">%</th></tr></thead>
+          <tbody>
+            {linhas.map((l) => (
+              <tr key={l.ncm}>
+                <td className="whitespace-nowrap font-mono text-xs">{fmtNcm(l.ncm)}</td>
+                <td>{l.descricao || '—'}</td>
+                <td>
+                  <span className={`chip ${l.reducao === 100 ? 'border-sucesso/50 text-sucesso' : l.reducao > 0 ? 'border-teal/50 text-teal' : l.seletivo ? 'border-alerta/50 text-alerta' : ''}`}>
+                    {l.reducao === 100 ? 'Alíquota zero' : l.reducao > 0 ? `Redução de ${l.reducao}%` : l.seletivo ? 'Padrão + Imposto Seletivo' : 'Alíquota padrão'}
+                  </span>
+                  <span className="block text-xs text-suave">{l.grupo}</span>
+                </td>
+                <td className="whitespace-nowrap text-right">{fmtBRL(l.valor)}</td>
+                <td className="text-right">{fmtPct(l.pct)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {pr.linhas.length > 8 && (
+        <button type="button" className="btn-fantasma mt-2 text-xs" onClick={() => setTodos((t) => !t)}>
+          {todos ? 'Mostrar menos' : `Ver os ${pr.linhas.length} NCMs`}
+        </button>
+      )}
+      <p className="mt-2 text-xs text-suave">
+        Tabela resumida dos anexos da LC 214/2025; a classificação oficial de cada item é pelo código cClassTrib. Confirme os casos de alíquota reduzida.
+      </p>
+    </section>
+  )
+}
+
 const FILTROS: { id: '' | TipoNota | 'canceladas'; rotulo: string }[] = [
   { id: '', rotulo: 'Todas' },
   { id: 'venda', rotulo: 'Vendas' },
@@ -399,13 +459,14 @@ function ListaNotas({ notas }: { notas: NotaFiscal[] }) {
   )
 }
 
-export function EnviarNotas({ emp }: { emp: Empresa }) {
+export function EnviarNotas({ emp, mostrarConfirmacao = true }: { emp: Empresa; mostrarConfirmacao?: boolean }) {
   const { enviarNotas } = useApp()
   const entrada = useRef<HTMLInputElement>(null)
   const [arrastando, setArrastando] = useState(false)
   const [lendo, setLendo] = useState(false)
   const [res, setRes] = useState<ResultadoEnvio | null>(null)
   const [erro, setErro] = useState('')
+  const [envios, setEnvios] = useState(0)
 
   async function processar(arquivos: FileList | File[]) {
     const lista = [...arquivos]
@@ -417,6 +478,7 @@ export function EnviarNotas({ emp }: { emp: Empresa }) {
       const brutos = await Promise.all(lista.map(async (f) => ({ nome: f.name, bytes: new Uint8Array(await f.arrayBuffer()) })))
       const lidos = await lerArquivosDeNotas(brutos, emp.cnpj, depsNavegador)
       setRes(await enviarNotas(emp.id, lidos))
+      setEnvios((n) => n + 1)
     } catch {
       setErro('Não foi possível ler ou salvar os arquivos. Confira se são XML de notas fiscais ou um ZIP com eles.')
     } finally {
@@ -475,6 +537,7 @@ export function EnviarNotas({ emp }: { emp: Empresa }) {
               {res.canceladas.length > 0 && <li>{res.canceladas.length} marcada(s) como cancelada(s).</li>}
               {res.cancelamentosSemNota > 0 && <li>{res.cancelamentosSemNota} cancelamento(s) de notas que não foram enviadas.</li>}
             </ul>
+            {mostrarConfirmacao && <div className="mt-3"><ConfirmarAtualizacao key={envios} ids={[emp.id]} /></div>}
             {res.ignorados.length > 0 && (
               <details className="mt-2">
                 <summary className="cursor-pointer text-alerta">{res.ignorados.length} arquivo(s) não aproveitado(s)</summary>
