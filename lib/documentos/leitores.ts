@@ -51,42 +51,69 @@ export const ehImagem = (n: string) => /\.(jpe?g|png|webp)$/i.test(n)
 const tipoImagem = (n: string) => (/\.png$/i.test(n) ? 'image/png' : /\.webp$/i.test(n) ? 'image/webp' : 'image/jpeg')
 const ignorar = (n: string) => /(^|\/)(__MACOSX|\.DS_Store|Thumbs\.db)/i.test(n)
 
-/** Aceita ZIPs (com pastas), PDFs e imagens soltas. */
+/**
+ * Aceita ZIPs (com pastas, inclusive ZIP dentro de ZIP), PDFs e imagens soltas.
+ * Pastas que só têm notas fiscais (XML) ou outros ZIPs não viram "cliente sem documentos".
+ */
 export async function abrirArquivos(
   entradas: { nome: string; bytes: Uint8Array }[],
   deps: Dependencias
-): Promise<{ pdfs: ArquivoBruto[]; ignorados: string[]; pastasSemPdf: string[] }> {
+): Promise<{ pdfs: ArquivoBruto[]; ignorados: string[]; pastasSemPdf: string[]; xmls: number }> {
   const pdfs: ArquivoBruto[] = []
   const ignorados: string[] = []
-  const pastas = new Set<string>() // caminhos completos das pastas vistas no ZIP
-  for (const e of entradas) {
-    if (/\.zip$/i.test(e.nome)) {
-      const JSZip = await deps.jszip()
-      const zip = await JSZip.loadAsync(e.bytes)
-      for (const f of Object.values(zip.files)) {
-        if (ignorar(f.name)) continue
-        const partes = f.name.split('/').filter(Boolean)
-        // registra todas as pastas do caminho (inclusive as vazias)
-        for (let k = 1; k <= (f.dir ? partes.length : partes.length - 1); k++) pastas.add(partes.slice(0, k).join('/'))
-        if (f.dir) continue
-        const arquivo = partes[partes.length - 1]
-        if (!ehPdf(arquivo)) {
-          ignorados.push(f.name)
-          continue
-        }
-        pdfs.push({ arquivo, pasta: partes.length > 1 ? partes[partes.length - 2] : '', bytes: await f.async('uint8array') })
+  const pastas = new Set<string>() // caminhos completos das pastas vistas nos ZIPs
+  const pastasSoNotas = new Set<string>() // pastas com XML/ZIP (notas fiscais, pacotes): não são clientes
+  let xmls = 0
+
+  async function abrirZip(bytes: Uint8Array, prefixo: string, nivel: number) {
+    const JSZip = await deps.jszip()
+    const zip = await JSZip.loadAsync(bytes)
+    for (const f of Object.values(zip.files)) {
+      if (ignorar(f.name)) continue
+      const partes = (prefixo + f.name).split('/').filter(Boolean)
+      const ate = f.dir ? partes.length : partes.length - 1
+      for (let k = 1; k <= ate; k++) pastas.add(partes.slice(0, k).join('/'))
+      if (f.dir) continue
+      const arquivo = partes[partes.length - 1]
+      const pastaCompleta = partes.slice(0, -1).join('/')
+      if (/\.zip$/i.test(arquivo) && nivel < 3) {
+        pastasSoNotas.add(pastaCompleta)
+        // o conteúdo do ZIP interno fica numa "pasta" com o nome dele (ex.: o ZIP de documentos de um pacote)
+        await abrirZip(await f.async('uint8array'), `${pastaCompleta ? pastaCompleta + '/' : ''}${arquivo.replace(/\.zip$/i, '')}/`, nivel + 1)
+        continue
       }
-    } else if (ehPdf(e.nome)) {
-      pdfs.push({ arquivo: e.nome, pasta: '', bytes: e.bytes })
-    } else {
+      if (/\.xml$/i.test(arquivo)) {
+        xmls++
+        pastasSoNotas.add(pastaCompleta)
+        ignorados.push(partes.join('/'))
+        continue
+      }
+      if (!ehPdf(arquivo)) {
+        ignorados.push(partes.join('/'))
+        continue
+      }
+      pdfs.push({ arquivo, pasta: partes.length > 1 ? partes[partes.length - 2] : '', bytes: await f.async('uint8array') })
+    }
+  }
+
+  for (const e of entradas) {
+    if (/\.zip$/i.test(e.nome)) await abrirZip(e.bytes, '', 0)
+    else if (ehPdf(e.nome)) pdfs.push({ arquivo: e.nome, pasta: '', bytes: e.bytes })
+    else {
+      if (/\.xml$/i.test(e.nome)) xmls++
       ignorados.push(e.nome)
     }
   }
-  // Pasta de cliente = pasta sem subpastas. As que não têm PDF são informadas para não sumirem.
+  // Pasta de cliente = pasta sem subpastas. As que não têm PDF são informadas para não sumirem,
+  // exceto as de notas fiscais (XML) e as que só guardam outros ZIPs.
   const comPdf = new Set(pdfs.map((p) => p.pasta))
-  const folhas = [...pastas].filter((p) => ![...pastas].some((q) => q.startsWith(p + '/')))
-  const pastasSemPdf = folhas.map((p) => p.split('/').pop()!).filter((n) => !comPdf.has(n))
-  return { pdfs, ignorados, pastasSemPdf }
+  const lista = [...pastas]
+  const folhas = lista.filter((p) => !lista.some((q) => q.startsWith(p + '/')))
+  const pastasSemPdf = folhas
+    .filter((p) => !pastasSoNotas.has(p))
+    .map((p) => p.split('/').pop()!)
+    .filter((n) => !comPdf.has(n))
+  return { pdfs, ignorados, pastasSemPdf, xmls }
 }
 
 const agora = () => (typeof performance !== 'undefined' ? performance.now() : Date.now())

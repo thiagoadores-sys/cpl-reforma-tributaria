@@ -112,3 +112,12 @@ assert.equal(new Set(completas.map((e) => e.setor)).size, 8, 'os 8 setores')
 assert.equal(completas.find((e) => e.regime === 'mei')!.faturamento, 76_000, 'DASN-SIMEI lida')
 
 console.log(`Documentos OK — ${pdfs.length} arquivos, ${empresas.length} empresas em ${Math.round(ms)} ms${temTesseract ? ' (com OCR)' : ''}; pacote completo: 10 prontas; Excel OK`)
+
+// Pacote inteiro enviado de uma vez (ZIP com ZIPs e notas): abre o ZIP interno e não trata a pasta de notas como cliente
+const inteiro = await abrirArquivos([{ nome: 'empresas-exemplo-completas.zip', bytes: new Uint8Array(readFileSync(new URL('../public/exemplos/empresas-exemplo-completas.zip', import.meta.url))) }], deps)
+assert.equal(inteiro.pdfs.length, aberto.pdfs.length, 'mesmos PDFs do ZIP de documentos')
+assert.deepEqual(inteiro.pastasSemPdf, [], 'pasta de notas fiscais não vira cliente sem documentos')
+assert.ok(inteiro.xmls > 800, `notas fiscais contadas para avisar (${inteiro.xmls})`)
+const doPacote = consolidar(await Promise.all(inteiro.pdfs.map(async (p) => extrairDocumento(await lerDocumento(p, deps)))), inteiro.pastasSemPdf)
+assert.equal(doPacote.length, 10)
+console.log(`Pacote inteiro OK — ${inteiro.pdfs.length} PDFs, ${inteiro.xmls} XML avisados, 10 empresas`)

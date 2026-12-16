@@ -55,12 +55,16 @@ export function ImportarDocumentos({ modo, cnpjsExistentes = [], onConfirmar }: 
     setMsg('')
     const t0 = performance.now()
     try {
-      const { pdfs, ignorados, pastasSemPdf } = await abrirArquivos(entradas, depsNavegador)
+      const { pdfs, ignorados, pastasSemPdf, xmls } = await abrirArquivos(entradas, depsNavegador)
+      const avisoNotas = xmls
+        ? `${xmls.toLocaleString('pt-BR')} nota(s) fiscal(is) em XML não entram aqui: envie-as em Importar arquivos → Notas fiscais (XML), escolhendo o cliente.`
+        : ''
       if (!pdfs.length && !pastasSemPdf.length) {
         setFase('inicio')
-        setMsg('Nenhum documento encontrado. Envie PDFs, fotos (JPG/PNG) ou um ZIP com eles.')
+        setMsg(avisoNotas || 'Nenhum documento encontrado. Envie PDFs, fotos (JPG/PNG) ou um ZIP com eles.')
         return
       }
+      setMsg(avisoNotas)
       setProg({ atual: 0, total: pdfs.length, arquivo: '' })
       // Lê até 4 PDFs ao mesmo tempo, mantendo a ordem original
       const dados: DadosDocumento[] = new Array(pdfs.length)
@@ -210,6 +214,7 @@ export function ImportarDocumentos({ modo, cnpjsExistentes = [], onConfirmar }: 
             <button type="button" className="btn-fantasma px-2 py-1 text-xs" onClick={() => setFase('inicio')}>Enviar outros arquivos</button>
           </div>
 
+          {msg && <p role="status" className="rounded-xl border border-alerta/40 p-3 text-sm text-alerta">{msg}</p>}
           {pedidos.length > 0 && <PedirDocumentos pedidos={pedidos} />}
 
           <p className="text-xs text-suave">
@@ -314,7 +319,7 @@ export function ImportarDocumentos({ modo, cnpjsExistentes = [], onConfirmar }: 
           </div>
         </div>
       )}
-      <p aria-live="polite" className="text-sm text-teal">{msg}</p>
+      {fase !== 'revisao' && <p aria-live="polite" className="text-sm text-teal">{msg}</p>}
     </div>
   )
 }
