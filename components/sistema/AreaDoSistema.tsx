@@ -1,24 +1,18 @@
 'use client'
 import Image from 'next/image'
 import Link from 'next/link'
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { usePathname, useSearchParams } from 'next/navigation'
 import { Suspense, useEffect, useState, type ReactNode } from 'react'
 import { MenuConta } from '@/components/MenuConta'
 import { PLANOS, inicioDoAssinante } from '@/lib/plans'
 import { useApp } from '@/lib/store'
 
-type Icone = 'carteira' | 'simulador' | 'relatorio' | 'marca' | 'perfil' | 'senha' | 'assinatura' | 'pagamento' | 'sair'
+type Icone = 'carteira' | 'simulador' | 'relatorio'
 
 const PATHS: Record<Icone, string> = {
   carteira: 'M3 7h18v12H3zM3 7l2-3h14l2 3M8 12h8',
   simulador: 'M4 19V5M4 19h16M8 15l3-4 3 2 5-6',
   relatorio: 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6',
-  marca: 'M12 3a9 9 0 1 0 0 18c1 0 1.5-.8 1.5-1.6 0-1-.8-1.4-.8-2.4 0-.8.7-1.5 1.6-1.5H17a4 4 0 0 0 4-4c0-4.7-4-8.5-9-8.5zM7.5 11h.01M10 7.5h.01M14.5 7.5h.01',
-  perfil: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
-  senha: 'M6 11h12v10H6zM9 11V8a3 3 0 0 1 6 0v3',
-  assinatura: 'M4 6h16v12H4zM4 10h16M8 15h3',
-  pagamento: 'M3 6h18v12H3zM3 10h18M7 15h4',
-  sair: 'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10',
 }
 
 function Svg({ nome }: { nome: Icone }) {
@@ -42,25 +36,8 @@ function grupos(pro: boolean): { titulo: string; itens: Item[] }[] {
     { href: '/simulador', rotulo: 'Simulador', icone: 'simulador', ativo: (c) => c.startsWith('/simulador') },
     { href: '/relatorio', rotulo: 'Relatórios', icone: 'relatorio', ativo: (c) => c.startsWith('/relatorio') },
   ]
-  const conta = (aba: string, rotulo: string, icone: Icone): Item => ({
-    href: `/conta?aba=${aba}`,
-    rotulo,
-    icone,
-    ativo: (c, a) => c.startsWith('/conta') && (a ?? 'perfil') === aba,
-  })
-  return [
-    { titulo: 'Operação', itens: operacao },
-    {
-      titulo: 'Configurações',
-      itens: [
-        ...(pro ? [conta('marca', 'Marca do relatório', 'marca')] : []),
-        conta('perfil', 'Perfil', 'perfil'),
-        conta('acesso', 'Login e senha', 'senha'),
-        conta('assinatura', 'Assinatura', 'assinatura'),
-        conta('pagamento', 'Forma de pagamento', 'pagamento'),
-      ],
-    },
-  ]
+  // Perfil, login e senha, marca, assinatura, pagamento e Sair ficam só no menu do perfil (canto superior direito)
+  return [{ titulo: 'Operação', itens: operacao }]
 }
 
 const TITULOS: [string, string][] = [
@@ -72,10 +49,9 @@ const TITULOS: [string, string][] = [
 ]
 
 function Navegacao({ aoNavegar }: { aoNavegar?: () => void }) {
-  const { tier, usuario, sair, pagamento, branding } = useApp()
+  const { tier, usuario, branding } = useApp()
   const caminho = usePathname()
   const aba = useSearchParams().get('aba')
-  const router = useRouter()
   const pro = tier === 'pro'
   return (
     <div className="flex h-full flex-col">
@@ -102,7 +78,6 @@ function Navegacao({ aoNavegar }: { aoNavegar?: () => void }) {
                   >
                     <Svg nome={i.icone} />
                     <span className="flex-1">{i.rotulo}</span>
-                    {i.icone === 'pagamento' && !pagamento && <span className="h-2 w-2 rounded-full bg-alerta" title="Pendente" />}
                   </Link>
                 </li>
               ))}
@@ -119,18 +94,6 @@ function Navegacao({ aoNavegar }: { aoNavegar?: () => void }) {
             <p className="text-suave">Plano {PLANOS[tier].nome} · ativo</p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={async () => {
-            aoNavegar?.()
-            await sair()
-            router.push('/')
-          }}
-          className="mt-2 flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-suave hover:bg-white/5 hover:text-erro"
-        >
-          <Svg nome="sair" />
-          Sair
-        </button>
       </div>
     </div>
   )

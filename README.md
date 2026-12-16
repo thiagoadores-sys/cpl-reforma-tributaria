@@ -52,12 +52,7 @@ Disponível só para assinantes ativos. Há duas formas, e as duas passam por co
 - Na carteira, clientes com dados incompletos ganham o selo "Dados incompletos" e aparecem em **Documentos pendentes**, com as mensagens.
 - No simulador, o aviso **"Valores estimados — faltam documentos"** lista o que está estimado; some quando o dado é informado à mão ou o documento é importado. As pendências ficam salvas em `companies.missing_documents`.
 
-**Google Drive (opcional)** — `lib/documentos/googleDrive.ts`
-- Botão "Escolher no Google Drive": a pessoa entra com **qualquer conta Google** que tenha acesso à pasta (não precisa ser a mesma do login no sistema), abre a pasta do cliente no seletor oficial do Google e marca os PDFs ou o ZIP. Os arquivos são baixados direto no navegador.
-- Escopo `drive.file` (não sensível): o app só acessa os arquivos marcados; dispensa a verificação de escopo restrito e a avaliação de segurança anual do Google. Limitação: escolher a **pasta inteira** não dá acesso aos arquivos dela — por isso a pessoa marca os arquivos.
-- Configuração no Google Cloud: criar projeto → ativar **Google Drive API** e **Google Picker API** → tela de consentimento OAuth → cliente OAuth do tipo **Aplicativo da Web** com as origens do site (Vercel e domínio) → chave de API restrita ao domínio e às duas APIs → preencher `NEXT_PUBLIC_GOOGLE_CLIENT_ID`, `NEXT_PUBLIC_GOOGLE_API_KEY` e `NEXT_PUBLIC_GOOGLE_APP_ID` (número do projeto). Sem as chaves, o botão explica que a integração não está configurada.
-- **Não testado com uma conta Google real** neste ambiente (sem chaves e sem acesso à internet): validar no primeiro deploy.
-- "Vincular" uma pasta para o sistema ler tudo sozinho (inclusive documentos novos) exigiria o escopo restrito `drive.readonly`, com verificação do Google e, se os arquivos passarem por servidor, avaliação de segurança anual.
+**Google Drive**: a opção de escolher arquivos no Google Drive foi retirada a pedido da CPL. Os documentos são enviados do computador (PDF ou ZIP).
 
 **2. Planilha Base (Excel .xlsx ou CSV)** — lida direto, sem precisar salvar como CSV.
 

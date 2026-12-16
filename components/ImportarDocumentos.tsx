@@ -1,6 +1,5 @@
 'use client'
 import { useRef, useState, type ReactNode } from 'react'
-import { BotaoGoogleDrive } from '@/components/BotaoGoogleDrive'
 import { novoId, type Empresa } from '@/lib/companies'
 import {
   ROTULO_TIPO, SETORES_OPCOES, consolidar, errosRevisao, extrairDocumento, faltantes, mensagemPedido, statusRevisao, textoPendencia,
@@ -39,7 +38,7 @@ async function copiar(texto: string) {
   }
 }
 
-/** Importação por documentos em PDF (soltos, em ZIP com uma pasta por empresa ou do Google Drive), lidos no navegador. */
+/** Importação por documentos em PDF (soltos ou em ZIP com uma pasta por empresa), lidos no navegador. */
 export function ImportarDocumentos({ modo, cnpjsExistentes = [], onConfirmar }: Props) {
   const input = useRef<HTMLInputElement>(null)
   const [fase, setFase] = useState<Fase>('inicio')
@@ -172,7 +171,6 @@ export function ImportarDocumentos({ modo, cnpjsExistentes = [], onConfirmar }: 
           </p>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
             <button type="button" className="btn-primario" onClick={() => input.current?.click()}>Escolher ZIP ou PDFs</button>
-            <BotaoGoogleDrive onArquivos={processar} onErro={setMsg} />
             <button type="button" className="btn-fantasma" onClick={exemplo}>Testar com ZIP de exemplo</button>
           </div>
           <input
