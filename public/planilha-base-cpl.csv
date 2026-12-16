@@ -1,0 +1,4 @@
+﻿codigo_cliente;razao_social;cnpj;regime_atual;simples_hibrido;ressarcimento_dinheiro_recente;setor_atividade;perfil_cliente;faturamento_anual_brl;compras_elegiveis_brl;pct_fornecedores_credito;pct_repasse_preco_base
+CLI-101;Exemplo Mercado Bom Preço Ltda;94.781.203/0001-06;presumido;nao;nao;comercio;b2c;5400000;3600000;80;60
+CLI-102;Exemplo Serviços Contábeis ME;10.769.619/0001-19;simples;sim;nao;servicos;b2b;980000;120000;50;30
+CLI-103;Exemplo Indústria Têxtil S.A.;38.517.246/0001-08;real;nao;nao;industria;misto;31000000;18500000;90;65

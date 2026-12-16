@@ -1,0 +1,120 @@
+@import 'tailwindcss';
+
+/* ============================================================
+   Marca CPL Soluções Empresariais
+   Cores extraídas do logo oficial: navy #0B2545, turquesa #2DD4BF,
+   branco e cinza-azulado #9FB3C8. Interface em modo escuro.
+   ============================================================ */
+@theme {
+  --color-fundo: #061629; /* fundo da página (navy mais profundo) */
+  --color-painel: #0b2545; /* navy da marca: cartões e painéis */
+  --color-painel-2: #11304f;
+  --color-borda: #1f3d61;
+  --color-texto: #f4f7fa;
+  --color-suave: #9fb3c8; /* cinza-azulado da marca */
+  --color-teal: #2dd4bf; /* turquesa da marca: ações e destaques */
+  --color-teal-forte: #5eead4;
+  --color-navy: #0b2545;
+  --color-alerta: #fbbf24;
+  --color-erro: #f87171;
+  --color-sucesso: #4ade80;
+  --font-sans: var(--font-inter), system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+:root {
+  --cor-primaria: #2dd4bf;
+  --cor-secundaria: #0b2545;
+  --cor-texto: #f4f7fa;
+  --cor-fundo: #061629;
+  color-scheme: dark;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+body {
+  background: var(--color-fundo);
+  color: var(--color-texto);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Foco sempre visível (WCAG 2.4.7) */
+:focus-visible {
+  outline: 2px solid var(--color-teal);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+@layer components {
+  .container-cpl {
+    @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
+  }
+  .card {
+    @apply rounded-2xl border border-borda bg-painel p-5;
+  }
+  .btn-primario {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 bg-teal text-navy hover:bg-teal-forte;
+  }
+  .btn-secundario {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 border border-borda bg-painel-2 text-texto hover:border-teal;
+  }
+  .btn-fantasma {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 text-suave hover:bg-painel-2 hover:text-texto;
+  }
+  .rotulo {
+    @apply mb-1 block text-xs font-medium text-suave;
+  }
+  .campo {
+    @apply w-full rounded-xl border border-borda bg-fundo px-3 py-2.5 text-sm text-texto placeholder:text-suave/60 focus:border-teal focus:outline-none;
+  }
+  .campo-erro {
+    @apply border-erro;
+  }
+  .msg-erro {
+    @apply mt-1 text-xs text-erro;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-full border border-borda px-2.5 py-0.5 text-xs text-suave;
+  }
+  .titulo-secao {
+    @apply text-2xl font-bold tracking-tight sm:text-3xl;
+  }
+  .kpi-valor {
+    @apply mt-1 text-2xl font-bold tabular-nums;
+  }
+  .tabela {
+    @apply w-full text-left text-sm;
+  }
+  .tabela th {
+    @apply border-b border-borda px-3 py-2 text-xs font-medium uppercase tracking-wide text-suave;
+  }
+  .tabela td {
+    @apply border-b border-borda/60 px-3 py-2 tabular-nums;
+  }
+}
+
+/* Slider de faixa */
+input[type='range'] {
+  accent-color: var(--color-teal);
+  width: 100%;
+}
+
+/* Relatório: impressão / PDF */
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+  body {
+    background: #fff !important;
+    color: #111 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-page {
+    box-shadow: none !important;
+    margin: 0 !important;
+  }
+}
