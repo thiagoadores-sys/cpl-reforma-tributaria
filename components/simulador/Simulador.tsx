@@ -77,12 +77,12 @@ function SimuladorAssinante() {
 
       <CategoriaCliente e={e} />
 
-      <div className="grid gap-6 lg:grid-cols-[360px_1fr]">
-        <aside aria-label="Dados da simulação">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[340px_1fr]">
+        <aside aria-label="Dados da simulação" className="min-w-0">
           <PainelEntradas />
         </aside>
 
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           <div role="tablist" aria-label="Ano da simulação" className="flex flex-wrap gap-1.5">
             {ANOS.map((a) => (
               <button
@@ -109,7 +109,7 @@ function SimuladorAssinante() {
             </div>
           )}
 
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
             <Kpi rotulo="Carga atual (antes da reforma)" valor={fmtBRL(sim.cargaAtual.total)} detalhe={`${fmtPct(sim.cargaAtual.pct, 2)} do faturamento`} />
             <Kpi rotulo={`Carga simulada ${ano}`} valor={fmtBRL(r.cargaTotal)} detalhe={`${fmtPct(r.cargaPct, 2)} do faturamento`} />
             <Kpi

@@ -104,9 +104,9 @@ export function Alternar({ rotulo, marcado, onChange, ajuda }: { rotulo: string;
 export function Kpi({ rotulo, valor, detalhe, tom = 'neutro' }: { rotulo: string; valor: string; detalhe?: string; tom?: 'neutro' | 'bom' | 'ruim' }) {
   const cor = tom === 'bom' ? 'text-sucesso' : tom === 'ruim' ? 'text-erro' : 'text-texto'
   return (
-    <div className="card">
+    <div className="card min-w-0">
       <p className="text-xs font-medium text-suave">{rotulo}</p>
-      <p className={`kpi-valor ${cor}`}>{valor}</p>
+      <p className={`kpi-valor ${cor}`} title={valor}>{valor}</p>
       {detalhe && <p className="mt-1 text-xs text-suave">{detalhe}</p>}
     </div>
   )

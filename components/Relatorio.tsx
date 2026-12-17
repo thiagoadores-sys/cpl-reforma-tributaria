@@ -170,7 +170,7 @@ function RelatorioAssinante() {
                 <Barra key={a.ano} rotulo={String(a.ano)} pct={a.cargaPct} max={maxPct} cor={cor1} destaque={a.ano === ano} />
               ))}
             </div>
-            <table className="mt-4 w-full text-left text-[11px]">
+            <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[620px] text-left text-[11px]">
               <thead>
                 <tr className="text-[#5f6f82]">
                   {['Ano', 'CBS', 'IBS', 'Débito', 'Crédito', 'Tributos atuais', 'Carga total', 'Variação', 'Fat. líquido'].map((h) => (
@@ -196,12 +196,12 @@ function RelatorioAssinante() {
                   )
                 })}
               </tbody>
-            </table>
+            </table></div>
           </section>
 
           <section className="break-inside-avoid">
             {h2(4, `Comparação de regimes — ${comp.ano}`)}
-            <table className="w-full text-left text-[12px]">
+            <div className="overflow-x-auto"><table className="w-full min-w-[520px] text-left text-[12px]">
               <thead>
                 <tr className="text-[#5f6f82]">
                   {['Regime', 'Carga sobre consumo', '% do faturamento', 'Crédito aos clientes', ''].map((h) => (
@@ -222,7 +222,7 @@ function RelatorioAssinante() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
             <p className="mt-2 text-[11px] text-[#5f6f82]">Critério: {comp.criterio}. {comp.observacoes.join(' ')}</p>
           </section>
 

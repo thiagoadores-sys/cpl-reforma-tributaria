@@ -81,7 +81,9 @@ body {
     @apply text-2xl font-bold tracking-tight sm:text-3xl;
   }
   .kpi-valor {
-    @apply mt-1 text-2xl font-bold tabular-nums;
+    /* número nunca quebra (ex.: o sinal de menos não vai para outra linha) e diminui em telas estreitas */
+    @apply mt-1 font-bold whitespace-nowrap tabular-nums leading-tight;
+    font-size: clamp(1.15rem, 1.1rem + 0.6vw, 1.6rem);
   }
   .tabela {
     @apply w-full text-left text-sm;
@@ -138,6 +140,13 @@ body {
 .relatorio {
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
+}
+
+/* Áreas com rolagem própria (tabelas largas): textos só para leitor de tela (sr-only, posição absoluta)
+   precisam ficar presos aqui dentro, senão empurram a página para os lados no celular */
+.overflow-x-auto,
+.overflow-auto {
+  position: relative;
 }
 
 /* Slider de faixa */
