@@ -1,6 +1,6 @@
 'use client'
 import Link from 'next/link'
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { Bloqueado } from '@/components/Bloqueado'
 import { CurvaCarga } from '@/components/Grafico'
 import { PLANOS, temAcesso } from '@/lib/plans'
@@ -44,6 +44,12 @@ function SimuladorAssinante() {
     [entrada, params, ano]
   )
   const tendencia = [2026, 2027, 2029, 2033].map((a) => sim.anos.find((x) => x.ano === a)!)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.location.hash) return
+    const alvo = window.location.hash.slice(1)
+    const t = setTimeout(() => document.getElementById(alvo)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300)
+    return () => clearTimeout(t)
+  }, [])
 
   return (
     <div className="container-cpl py-8">
@@ -242,7 +248,9 @@ function SimuladorAssinante() {
                 </div>
               </Secao>
               <MargemRepasse r={r} e={e} />
-              <Markup e={e} p={p} ano={ano} />
+              <div id="formacao-preco" className="scroll-mt-24">
+                <Markup e={e} p={p} ano={ano} />
+              </div>
             </div>
           </Bloqueado>
 

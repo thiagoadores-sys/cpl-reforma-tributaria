@@ -2,7 +2,7 @@
 import { paraInput, type Empresa } from './companies'
 import type { NotaFiscal } from './notas/nfe'
 import { compararRegimes, trocaComparavel } from './regimes'
-import { EMPRESA_PADRAO, fmtBRL, fmtPct, simularAno, type TaxParams } from './taxEngine'
+import { ANOS, EMPRESA_PADRAO, fmtBRL, fmtPct, simularAno, type Ano, type TaxParams } from './taxEngine'
 
 export type Gravidade = 'alta' | 'media' | 'info'
 export interface AlertaCarteira {
@@ -11,7 +11,19 @@ export interface AlertaCarteira {
   gravidade: Gravidade
   titulo: string
   texto: string
-  acao: 'ficha' | 'simulador' | 'importar'
+  acao: 'ficha' | 'simulador' | 'importar' | 'preco'
+  /** Ano a abrir no simulador (alertas de preço) */
+  ano?: Ano
+}
+
+/**
+ * Quanto o preço precisa subir para a empresa ficar com o mesmo valor por venda depois dos tributos:
+ * p'·(1 − carga nova) = p·(1 − carga atual). Com repasse parcial, a diferença sai da margem.
+ */
+export function ajustePreco(cargaAtualPct: number, cargaNovaPct: number) {
+  const t0 = cargaAtualPct / 100
+  const t1 = Math.min(0.95, cargaNovaPct / 100)
+  return ((1 - t0) / (1 - t1) - 1) * 100
 }
 
 export function alertasDaCarteira(empresas: Empresa[], params: TaxParams, notas: Record<string, NotaFiscal[]>, hoje = new Date()): AlertaCarteira[] {
@@ -29,21 +41,28 @@ export function alertasDaCarteira(empresas: Empresa[], params: TaxParams, notas:
   }
   for (const emp of empresas) {
     const e = paraInput(emp, EMPRESA_PADRAO)
-    const r27 = simularAno(e, params, 2027)
-    const r33 = simularAno(e, params, 2033)
-    const base = r33.cargaAtual || 1
-    const piora = Math.max(r27.delta, r33.delta) / base
+    // Pior ano da transição (maior aumento de carga)
+    const anos = ANOS.filter((a) => a >= 2027).map((a) => simularAno(e, params, a))
+    const pior = anos.reduce((m, r) => (r.delta > m.delta ? r : m), anos[0])
+    const base = pior.cargaAtual || 1
+    const piora = pior.delta / base
     if (piora > 0.1) {
+      const f = e.faturamento || 1
+      const ajuste = ajustePreco((pior.cargaAtual / f) * 100, pior.cargaPct)
+      const repasse = Math.min(100, Math.max(0, e.pctRepasse))
+      const b2bHibrido = emp.regime === 'simples' && emp.simplesHibrido && emp.perfil !== 'b2c'
+      const perdaMargem = pior.delta * (1 - repasse / 100)
       out.push({
         id: `piora-${emp.id}`,
         empresaId: emp.id,
         gravidade: piora > 0.25 ? 'alta' : 'media',
-        titulo: `${emp.razaoSocial}: carga sobe ${fmtPct(piora * 100, 0)}`,
+        titulo: `${emp.razaoSocial}: preço precisa subir ${fmtPct(ajuste, 1)} em ${pior.ano}`,
         texto:
-          emp.regime === 'simples' && emp.simplesHibrido && emp.perfil !== 'b2c'
-            ? `+${fmtBRL(Math.max(r27.delta, r33.delta))} por ano no Simples Híbrido, em parte compensado pelo crédito integral que os clientes empresas aproveitam.`
-            : `+${fmtBRL(Math.max(r27.delta, r33.delta))} por ano no pior ano da transição. Revise preço e repasse.`,
-        acao: 'simulador',
+          `A carga sobe ${fmtPct(piora * 100, 0)} (+${fmtBRL(pior.delta)}/ano). Para manter o que fica de cada venda, o preço sobe ${fmtPct(ajuste, 1)}` +
+          (repasse < 100 ? `; repassando ${fmtPct(repasse, 0)} (premissa atual), a empresa absorve ${fmtBRL(perdaMargem)}/ano.` : '.') +
+          (b2bHibrido ? ' Os clientes empresas recuperam a CBS/IBS como crédito.' : emp.perfil === 'b2b' ? ' Cliente empresa: parte volta como crédito para ele.' : ''),
+        acao: 'preco',
+        ano: pior.ano,
       })
     }
     const comp = compararRegimes(e, params, 2027)

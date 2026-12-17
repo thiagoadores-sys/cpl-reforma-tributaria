@@ -1,4 +1,5 @@
 'use client'
+import { ajustePreco } from '@/lib/alertasCarteira'
 import { formarPreco, type LinhaPreco } from '@/lib/markup'
 import { useMemo, useState } from 'react'
 import { useApp } from '@/lib/store'
@@ -40,6 +41,12 @@ export function Markup({ e, p, ano }: { e: EmpresaInput; p: TaxParams; ano: Ano 
   const [despesas, setDespesas] = useState(15)
   const [margem, setMargem] = useState(10)
   const { hoje, futuro } = useMemo(() => formarPreco(e, p, ano, custo, despesas, margem), [e, p, ano, custo, despesas, margem])
+  // Ajuste médio pela carga efetiva da empresa (o mesmo número dos alertas da carteira)
+  const ajusteEmpresa = useMemo(() => {
+    const r = simularAno(e, p, ano)
+    const f = e.faturamento || 1
+    return ajustePreco((r.cargaAtual / f) * 100, r.cargaPct)
+  }, [e, p, ano])
   const b2b = e.perfil !== 'b2c'
   const linhas: [string, (l: LinhaPreco) => string, string?][] = [
     ['Custo (sem tributos recuperáveis)', (l) => fmtBRL2(l.custo)],
@@ -62,6 +69,15 @@ export function Markup({ e, p, ano }: { e: EmpresaInput; p: TaxParams; ano: Ano 
   const variacao = hoje.valido && futuro.valido ? ((futuro.precoFinal - hoje.precoFinal) / hoje.precoFinal) * 100 : 0
   return (
     <Secao titulo="Formação de preço (markup)" descricao="Preço final com todos os tributos, para manter a mesma margem. CBS e IBS entram por fora do preço a partir de 2027.">
+      <div className={`mb-4 rounded-xl border p-3 text-sm ${ajusteEmpresa > 0.05 ? 'border-alerta/50 bg-alerta/5' : 'border-sucesso/40 bg-sucesso/5'}`}>
+        <p>
+          <strong>Ajuste médio de preço da empresa em {ano}: {ajusteEmpresa >= 0 ? '+' : ''}{fmtPct(ajusteEmpresa)}</strong>
+          {' '}— para continuar ficando com o mesmo valor de cada venda depois dos tributos, considerando a carga efetiva (com os créditos das compras).
+        </p>
+        <p className="mt-1 text-xs text-suave">
+          Abaixo, a composição do preço de um item: parte do custo sem tributos recuperáveis e usa as alíquotas cheias, por isso o percentual pode ser diferente do ajuste médio.
+        </p>
+      </div>
       <div className="grid gap-3 sm:grid-cols-3">
         <CampoMoeda rotulo="Custo unitário" valor={custo} onChange={setCusto} />
         <CampoNumero rotulo="Despesas variáveis" valor={despesas} onChange={setDespesas} passo={0.5} />

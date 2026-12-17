@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import { useMemo, useState } from 'react'
 import { alertasDaCarteira, type Gravidade } from '@/lib/alertasCarteira'
 import { useApp } from '@/lib/store'
+import type { Ano } from '@/lib/taxEngine'
 
 const ESTILO: Record<Gravidade, { borda: string; ponto: string; rotulo: string }> = {
   alta: { borda: 'border-erro/40', ponto: 'bg-erro', rotulo: 'Urgente' },
@@ -13,7 +14,7 @@ const ESTILO: Record<Gravidade, { borda: string; ponto: string; rotulo: string }
 
 /** Painel de alertas da carteira: o que olhar primeiro. */
 export function AlertasCarteira() {
-  const { empresas, params, notas, selecionarEmpresa } = useApp()
+  const { empresas, params, notas, selecionarEmpresa, atualizar } = useApp()
   const router = useRouter()
   const [todos, setTodos] = useState(false)
   const alertas = useMemo(() => alertasDaCarteira(empresas, params, notas), [empresas, params, notas])
@@ -21,8 +22,12 @@ export function AlertasCarteira() {
   const visiveis = todos ? alertas : alertas.slice(0, 6)
   const conta = (g: Gravidade) => alertas.filter((a) => a.gravidade === g).length
 
-  function abrir(acao: string, id?: string) {
-    if (acao === 'simulador' && id) {
+  function abrir(acao: string, id?: string, ano?: number) {
+    if (acao === 'preco' && id) {
+      selecionarEmpresa(id)
+      if (ano) atualizar({ ano: ano as Ano })
+      router.push('/simulador#formacao-preco')
+    } else if (acao === 'simulador' && id) {
       selecionarEmpresa(id)
       router.push('/simulador')
     } else if (acao === 'ficha' && id) router.push(`/carteira/cliente?id=${encodeURIComponent(id)}`)
@@ -52,8 +57,8 @@ export function AlertasCarteira() {
                   <p className="text-sm font-semibold"><span className="sr-only">{ESTILO[a.gravidade].rotulo}: </span>{a.titulo}</p>
                   <p className="text-xs text-suave">{a.texto}</p>
                 </div>
-                <button type="button" className="btn-fantasma shrink-0 px-2 py-1 text-xs" onClick={() => abrir(a.acao, a.empresaId)}>
-                  {a.acao === 'simulador' ? 'Simular' : a.acao === 'importar' ? 'Enviar' : 'Abrir'}
+                <button type="button" className={`shrink-0 px-2 py-1 text-xs ${a.acao === 'preco' ? 'btn-secundario' : 'btn-fantasma'}`} onClick={() => abrir(a.acao, a.empresaId, a.ano)}>
+                  {a.acao === 'preco' ? 'Rever preço' : a.acao === 'simulador' ? 'Simular' : a.acao === 'importar' ? 'Enviar' : 'Abrir'}
                 </button>
               </div>
             </li>
