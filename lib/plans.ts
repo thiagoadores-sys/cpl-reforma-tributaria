@@ -47,12 +47,12 @@ export const PLANOS: Record<PlanTier, Plano> = {
   pro: {
     id: 'pro',
     nome: 'PRO',
-    publico: 'Escritórios contábeis, consultorias e grandes empresas',
+    publico: 'Escritórios contábeis, consultorias e empresários com mais de um CNPJ',
     precoMensal: 570,
     descontoAnual: 0.05,
     recursos: [
       'Tudo da Intermediária',
-      'Carteira multi-CNPJ com alertas e ficha de cada cliente',
+      'Carteira multi-CNPJ: todas as empresas ou clientes em um só painel, com alertas',
       'Importação em lote de documentos e notas fiscais (XML)',
       'Tratamento por produto (NCM), reduções e Imposto Seletivo',
       'Simples Híbrido com alerta do Decreto nº 13.194/2026',

@@ -16,8 +16,8 @@ const PUBLICOS = [
     itens: ['Diagnóstico da carga 2026–2033', 'Créditos de entrada e perdas na cadeia', 'Margem, repasse de preço e markup', 'Impacto do split payment no caixa'],
   },
   {
-    titulo: 'Para escritórios contábeis e consultorias',
-    itens: ['Carteira multi-CNPJ com alertas e ficha de cada cliente', 'Importação de documentos (PDF, escaneados) e notas fiscais', 'Simples Híbrido com alerta do Decreto nº 13.194/2026', 'Relatórios com a sua marca (white-label)'],
+    titulo: 'Para escritórios, consultorias e quem tem mais de um CNPJ',
+    itens: ['Todas as empresas do grupo ou da carteira em um só painel, com alertas', 'Importação de documentos (PDF, escaneados) e notas fiscais', 'Simples Híbrido com alerta do Decreto nº 13.194/2026', 'Relatórios com a sua marca (white-label)'],
   },
 ]
 

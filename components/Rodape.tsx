@@ -7,7 +7,7 @@ export function Rodape() {
       <div className="container-cpl grid gap-8 py-10 text-sm md:grid-cols-3">
         <div className="space-y-3">
           <Marca />
-          <p className="text-suave">Simulador da Reforma Tributária para empresas e escritórios contábeis.</p>
+          <p className="text-suave">Simulador da Reforma Tributária para empresas, grupos com mais de um CNPJ e escritórios contábeis.</p>
         </div>
         <div className="space-y-2 text-suave">
           <p className="font-semibold text-texto">Institucional</p>
