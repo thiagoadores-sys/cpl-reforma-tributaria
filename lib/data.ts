@@ -2,7 +2,7 @@
 /** Acesso ao Supabase (só é usado quando as variáveis de ambiente estão configuradas). */
 import type { Empresa } from './companies'
 import type { Pendencia } from './documentos/extracao'
-import type { CompanyRow, InvoiceRow, Json, TablesInsert, TablesUpdate } from './database.types'
+import type { CompanyRow, IncomeSimulationRow, InvoiceRow, Json, TablesInsert, TablesUpdate } from './database.types'
 import type { NotaFiscal, TipoNota, Tributos } from './notas/nfe'
 import type { Ciclo, PlanTier } from './plans'
 import { createClient } from './supabase/client'
@@ -294,4 +294,53 @@ export async function enviarLogoNoBanco(orgId: string, arquivo: File): Promise<s
   const { error } = await storage.upload(caminho, arquivo, { contentType: arquivo.type, cacheControl: '31536000', upsert: false })
   if (error) throw new Error('Não foi possível enviar a imagem. Somente o administrador de uma conta PRO pode alterar a logo.')
   return storage.getPublicUrl(caminho).data.publicUrl
+}
+
+/* ---------------- Simulações de renda (Quanto vou receber?) ---------------- */
+
+export interface SimulacaoSalva {
+  id: string
+  titulo: string
+  empresaId: string | null
+  entrada: Record<string, unknown>
+  resumo: { forma?: string; liquidoMes?: number; liquidoAno?: number }
+  criadaEm: string
+}
+
+const deSimulacao = (r: IncomeSimulationRow): SimulacaoSalva => ({
+  id: r.id,
+  titulo: r.title,
+  empresaId: r.company_id,
+  entrada: (r.inputs ?? {}) as Record<string, unknown>,
+  resumo: (r.summary ?? {}) as SimulacaoSalva['resumo'],
+  criadaEm: r.created_at,
+})
+
+export async function carregarSimulacoesNoBanco(orgId: string): Promise<SimulacaoSalva[]> {
+  const { data, error } = await createClient()
+    .from('income_simulations')
+    .select('*')
+    .eq('organization_id', orgId)
+    .order('created_at', { ascending: false })
+    .limit(200)
+  if (error) throw new Error(error.message)
+  return (data ?? []).map(deSimulacao)
+}
+
+export async function salvarSimulacaoNoBanco(orgId: string, s: Omit<SimulacaoSalva, 'id' | 'criadaEm'>): Promise<SimulacaoSalva> {
+  const linha: TablesInsert<'income_simulations'> = {
+    organization_id: orgId,
+    company_id: s.empresaId,
+    title: s.titulo.slice(0, 120),
+    inputs: s.entrada as Json,
+    summary: s.resumo as Json,
+  }
+  const { data, error } = await createClient().from('income_simulations').insert(linha).select('*').single()
+  if (error) throw new Error(error.message)
+  return deSimulacao(data)
+}
+
+export async function excluirSimulacaoNoBanco(id: string) {
+  const { error } = await createClient().from('income_simulations').delete().eq('id', id)
+  if (error) throw new Error(error.message)
 }

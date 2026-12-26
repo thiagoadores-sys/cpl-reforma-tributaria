@@ -157,6 +157,11 @@ input[type='range'] {
 
 /* Relatório: impressão / PDF */
 @media print {
+  .renda-impressa {
+    color: #111 !important;
+    background: #fff !important;
+    font-size: 11pt;
+  }
   @page {
     size: A4;
     margin: 14mm;

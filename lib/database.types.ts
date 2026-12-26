@@ -185,6 +185,39 @@ export type Database = {
           },
         ]
       }
+      income_simulations: {
+        Row: {
+          company_id: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          inputs: Json
+          organization_id: string
+          summary: Json
+          title: string
+        }
+        Insert: {
+          company_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          inputs: Json
+          organization_id: string
+          summary?: Json
+          title: string
+        }
+        Update: {
+          company_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          inputs?: Json
+          organization_id?: string
+          summary?: Json
+          title?: string
+        }
+        Relationships: []
+      }
       invoices: {
         Row: {
           access_key: string
@@ -708,3 +741,4 @@ export const Constants = {
 // Atalhos usados em lib/data.ts (mantidos fora do bloco gerado; recolocar ao regenerar os tipos)
 export type CompanyRow = Tables<'companies'>
 export type InvoiceRow = Tables<'invoices'>
+export type IncomeSimulationRow = Tables<'income_simulations'>

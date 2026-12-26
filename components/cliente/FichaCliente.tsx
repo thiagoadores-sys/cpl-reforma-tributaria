@@ -11,6 +11,8 @@ import { fmtNcm } from '@/lib/notas/ncm'
 import { propostaDasNotas } from '@/lib/notas/proposta'
 import { ROTULO_TIPO, resumir, type NotaFiscal, type Resumo, type ResultadoEnvio, type TipoNota } from '@/lib/notas/nfe'
 import { useApp } from '@/lib/store'
+import { brl } from '@/lib/rendaPF'
+import { listarSimulacoes, type SimulacaoSalva } from '@/lib/simulacoesRenda'
 import { REGIMES, SETORES, fmtBRL, fmtPct, simularAno } from '@/lib/taxEngine'
 import { mascaraDocumento } from '@/lib/validators'
 
@@ -110,6 +112,7 @@ export function FichaCliente() {
       )}
 
       <EnviarNotas emp={emp} />
+      <SimulacoesDoCliente empresaId={emp.id} />
     </div>
   )
 }
@@ -551,6 +554,46 @@ export function EnviarNotas({ emp, mostrarConfirmacao = true }: { emp: Empresa; 
           </div>
         )}
       </div>
+    </section>
+  )
+}
+
+/** Simulações de "Quanto vou receber?" vinculadas a este cliente (ex.: proposta de remuneração dos sócios). */
+function SimulacoesDoCliente({ empresaId }: { empresaId: string }) {
+  const { modoDemo, orgId } = useApp()
+  const [lista, setLista] = useState<SimulacaoSalva[] | null>(null)
+  useEffect(() => {
+    listarSimulacoes({ modoDemo, orgId })
+      .then((t) => setLista(t.filter((s) => s.empresaId === empresaId)))
+      .catch(() => setLista([]))
+  }, [modoDemo, orgId, empresaId])
+  return (
+    <section className="card" aria-labelledby="titulo-sim-renda">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="titulo-sim-renda" className="text-lg font-bold">Simulações de renda dos sócios</h2>
+        <Link href="/quanto-vou-receber" className="btn-secundario">Nova simulação</Link>
+      </div>
+      {lista === null ? (
+        <p className="mt-2 text-sm text-suave">Carregando…</p>
+      ) : lista.length === 0 ? (
+        <p className="mt-2 text-sm text-suave">Nenhuma simulação vinculada. Em &quot;Quanto vou receber?&quot;, salve uma simulação escolhendo este cliente.</p>
+      ) : (
+        <ul className="mt-3 space-y-2">
+          {lista.map((s) => (
+            <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-borda p-3 text-sm">
+              <div className="min-w-0">
+                <p className="truncate font-medium">{s.titulo}</p>
+                <p className="text-xs text-suave">
+                  {new Date(s.criadaEm).toLocaleDateString('pt-BR')}
+                  {s.resumo.forma ? ` · ${s.resumo.forma}` : ''}
+                  {typeof s.resumo.liquidoMes === 'number' ? ` · líquido ${brl(s.resumo.liquidoMes)}` : ''}
+                </p>
+              </div>
+              <Link href={`/quanto-vou-receber?sim=${encodeURIComponent(s.id)}`} className="text-teal hover:underline">Abrir</Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   )
 }
