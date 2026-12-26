@@ -61,13 +61,14 @@ export function PricingTable() {
                 className={`mt-6 w-full ${p.destaque ? 'btn-primario' : 'btn-secundario'}`}
                 onClick={() => router.push(`/checkout?plano=${id}&ciclo=${ciclo}`)}
               >
-                Assinar Plano {p.nome}
+                Testar 7 dias grátis
               </button>
+              <p className="mt-2 text-center text-xs text-suave">Sem cartão. Assine o {p.nome} quando quiser.</p>
             </article>
           )
         })}
       </div>
-      <p className="mt-4 text-center text-xs text-suave">Preços em reais. No plano anual, 15% de desconto em qualquer plano.</p>
+      <p className="mt-4 text-center text-xs text-suave">Preços em reais. No plano anual, 15% de desconto em qualquer plano. Todos começam com 7 dias grátis.</p>
     </div>
   )
 }

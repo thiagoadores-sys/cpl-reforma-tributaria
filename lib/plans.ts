@@ -22,9 +22,9 @@ export const PLANOS: Record<PlanTier, Plano> = {
     descontoAnual: 0.15,
     recursos: [
       'Faturamento, setor, perfil B2B/B2C e regime atual',
-      'Tendência de carga 2026–2033',
-      'Slider "E se?" de alíquota',
-      'Resumo executivo em PDF',
+      'Categoria da empresa e tendência de carga 2026–2033',
+      'Simulação "E se?" de alíquota',
+      'Relatório executivo em PDF',
     ],
   },
   intermediaria: {
@@ -36,9 +36,10 @@ export const PLANOS: Record<PlanTier, Plano> = {
     destaque: true,
     recursos: [
       'Tudo do Básico',
-      'Compras elegíveis e % de fornecedores com crédito',
-      'Importação de dados da empresa',
-      'Margem × repasse de preço e simulador de markup',
+      'Importação por documentos (PDF, escaneados) ou planilha',
+      'Créditos de compras e % de fornecedores com crédito',
+      'Formação de preço com todos os tributos e margem × repasse',
+      'Comparação de regimes e conferência com a calculadora da Receita',
       'Curva ano a ano 2026–2033 e cenários Base/Estresse/Otimista',
     ],
   },
@@ -50,12 +51,12 @@ export const PLANOS: Record<PlanTier, Plano> = {
     descontoAnual: 0.15,
     recursos: [
       'Tudo da Intermediária',
-      'Carteira multi-CNPJ com busca e filtros',
-      'Importação em lote via Planilha Base',
-      'Regimes diferenciados, reduções e Imposto Seletivo',
+      'Carteira multi-CNPJ com alertas e ficha de cada cliente',
+      'Importação em lote de documentos e notas fiscais (XML)',
+      'Tratamento por produto (NCM), reduções e Imposto Seletivo',
       'Simples Híbrido com alerta do Decreto nº 13.194/2026',
       'Split payment e fluxo de caixa',
-      'Relatórios White-Label',
+      'Relatórios com a marca do escritório (logo e cores)',
     ],
   },
 }

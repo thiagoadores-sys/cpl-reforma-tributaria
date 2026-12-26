@@ -9,13 +9,6 @@ function proximoSetembro(hoje: Date) {
   return hoje <= new Date(hoje.getFullYear(), 8, 30, 23, 59) ? (hoje < s ? s : null) : new Date(hoje.getFullYear() + 1, 8, 1)
 }
 
-const MARCOS = [
-  { quando: '2026', titulo: 'Ano de teste', texto: 'CBS 0,9% e IBS 0,1% destacados nas notas, compensáveis com PIS/Cofins. Nada muda no caixa.' },
-  { quando: 'Setembro (todo ano)', titulo: 'Decisão do Simples', texto: 'Empresas do Simples escolhem para o ano seguinte: IBS/CBS dentro do DAS ou por fora (Simples Híbrido).' },
-  { quando: 'Janeiro de 2027', titulo: 'CBS para valer', texto: 'PIS e Cofins acabam, IPI zera (exceto ZFM) e começa o Imposto Seletivo.' },
-  { quando: '2029 a 2033', titulo: 'ICMS e ISS saem', texto: 'Caem 10% ao ano a partir de 2029 até sumirem em 2033, quando IBS e CBS ficam plenos.' },
-]
-
 const PERGUNTAS = [
   ['O que muda para o MEI?', 'Quase nada no valor: o MEI segue pagando o DAS-MEI fixo, que já inclui CBS e IBS. O que muda é a relação com clientes empresas, que só aproveitam crédito limitado.'],
   ['Vale a pena o Simples Híbrido?', 'Depende de para quem a empresa vende. Quem vende para outras empresas (B2B) tende a ganhar, porque o cliente passa a aproveitar o crédito integral. Quem vende ao consumidor final costuma ficar no DAS.'],
@@ -42,15 +35,16 @@ export function Informativos() {
       <p className="mt-2 max-w-2xl text-suave">Prazos, alíquotas e respostas rápidas. Para o impacto na sua empresa, use a calculadora abaixo ou a demonstração completa.</p>
 
       <div className="mt-8 grid gap-4 lg:grid-cols-3">
-        <article className="card border-teal/40 lg:row-span-2">
+        <div className="grid content-start gap-4">
+        <article className="card flex flex-col border-teal/40">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-teal">Próximo prazo</p>
           <h3 className="mt-2 text-xl font-bold">Opção do Simples para {(setembro ?? hoje ?? new Date(2026, 0)).getFullYear() + 1}</h3>
           <p className="mt-1 text-sm text-suave">Ficar com IBS/CBS dentro do DAS ou passar ao Simples Híbrido. A escolha vale o ano inteiro.</p>
           <p className="mt-4 text-4xl font-extrabold tabular-nums text-teal">
             {janelaAberta ? 'Janela aberta' : dias !== null ? `${dias} dias` : '—'}
           </p>
-          <p className="text-xs text-suave">{janelaAberta ? 'A opção é feita em setembro.' : 'até a abertura da janela, em setembro'} · confirme a data oficial do ano</p>
-          <Link href="/simulador" className="btn-primario mt-5">Simular as duas opções</Link>
+          <p className="mb-5 text-xs text-suave">{janelaAberta ? 'A opção é feita em setembro.' : 'até a abertura da janela, em setembro'} · confirme a data oficial do ano</p>
+          <Link href="/simulador" className="btn-primario self-start">Simular as duas opções</Link>
         </article>
 
         <article className="card">
@@ -67,25 +61,15 @@ export function Informativos() {
           )}
         </article>
 
-        <article className="card">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-teal">Marcos da transição</p>
-          <ol className="mt-3 space-y-3">
-            {MARCOS.map((m) => (
-              <li key={m.quando} className="text-sm">
-                <p className="font-semibold">{m.quando} · {m.titulo}</p>
-                <p className="text-suave">{m.texto}</p>
-              </li>
-            ))}
-          </ol>
-        </article>
+        </div>
 
         <Calculadora />
 
-        <article className="card lg:col-span-2" aria-labelledby="titulo-faq">
+        <article className="card lg:col-span-3" aria-labelledby="titulo-faq">
           <h3 id="titulo-faq" className="text-xs font-semibold uppercase tracking-[0.2em] text-teal">Perguntas frequentes</h3>
-          <div className="mt-3 divide-y divide-borda">
+          <div className="mt-3 grid gap-x-8 md:grid-cols-2">
             {PERGUNTAS.map(([p, r]) => (
-              <details key={p} className="group py-3">
+              <details key={p} className="group border-b border-borda py-3">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-medium">
                   {p}
                   <span aria-hidden="true" className="text-teal transition group-open:rotate-45">+</span>
@@ -117,10 +101,11 @@ function Calculadora() {
   }, [preco, regime, setor, ano])
 
   return (
-    <article className="card" aria-labelledby="titulo-calc">
+    <article className="card flex flex-col lg:col-span-2" aria-labelledby="titulo-calc">
       <h3 id="titulo-calc" className="text-xs font-semibold uppercase tracking-[0.2em] text-teal">Calculadora grátis</h3>
       <p className="mt-1 text-sm text-suave">Quanto de tributo sobre consumo cabe no seu preço?</p>
-      <div className="mt-3 grid gap-3">
+      <div className="mt-3 grid gap-5 md:grid-cols-2">
+      <div className="grid content-start gap-3">
         <div>
           <label htmlFor="calc-preco" className="rotulo">Preço de venda hoje</label>
           <input id="calc-preco" className="campo tabular-nums" inputMode="numeric" value={preco.toLocaleString('pt-BR')} onChange={(e) => setPreco(Number(e.target.value.replace(/\D/g, '')) || 0)} />
@@ -146,13 +131,31 @@ function Calculadora() {
           </select>
         </div>
       </div>
-      <div aria-live="polite" className="mt-4 rounded-xl bg-painel-2 p-3 text-sm">
+      <div className="flex flex-col">
+      <div aria-live="polite" className="rounded-xl bg-painel-2 p-4 text-sm">
         <p>Tributos no preço hoje: <strong className="tabular-nums">{fmtBRL2(r.impostoHoje)}</strong> ({fmtPct(r.hojePct * 100)})</p>
         <p>Em {ano}: <strong className="tabular-nums">{fmtBRL2(r.impostoFuturo)}</strong> ({fmtPct(r.futuroPct * 100)})</p>
-        <p className="mt-2 text-base">Preço para manter o mesmo líquido: <strong className="tabular-nums text-teal">{fmtBRL2(r.novoPreco)}</strong></p>
+        <p className="mt-3 text-xs text-suave">Preço para manter o mesmo líquido</p>
+        <p className="text-3xl font-extrabold tabular-nums text-teal">{fmtBRL2(r.novoPreco)}</p>
       </div>
-      <p className="mt-2 text-xs text-suave">Estimativa com premissas médias do setor. Com os documentos da empresa, o resultado fica exato.</p>
-      <Link href="/simulador" className="btn-secundario mt-3 w-full">Ver a simulação completa</Link>
+      <p className="my-3 text-xs text-suave">Estimativa com premissas médias do setor. Com os documentos da empresa, o resultado fica exato.</p>
+      <Link href="/simulador" className="btn-secundario mt-auto w-full">Ver a simulação completa</Link>
+      </div>
+      </div>
+      <div className="mt-auto pt-5">
+        <p className="border-t border-borda pt-4 text-xs font-semibold uppercase tracking-[0.2em] text-suave">Com os dados reais, o sistema também calcula</p>
+        <ul className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+          {[
+            'Créditos das compras pelos fornecedores de verdade',
+            'Redução por produto (NCM) e Imposto Seletivo',
+            'Qual regime sai mais barato para a empresa',
+            'Preço de cada item e impacto no caixa (split payment)',
+          ].map((t) => (
+            <li key={t} className="flex gap-2"><span aria-hidden="true" className="text-teal">✓</span>{t}</li>
+          ))}
+        </ul>
+        <Link href="/checkout?plano=pro&ciclo=mensal" className="btn-primario mt-4">Testar 7 dias grátis</Link>
+      </div>
     </article>
   )
 }
