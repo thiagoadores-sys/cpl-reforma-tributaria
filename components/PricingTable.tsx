@@ -20,7 +20,7 @@ export function PricingTable() {
             onClick={() => setCiclo(c)}
             className={`rounded-lg px-5 py-2 text-sm font-semibold ${ciclo === c ? 'bg-teal text-navy' : 'text-suave hover:text-texto'}`}
           >
-            {c === 'mensal' ? 'Mensal' : 'Anual — 15% off'}
+            {c === 'mensal' ? 'Mensal' : 'Anual — 5% off'}
           </button>
         ))}
       </div>
@@ -68,7 +68,7 @@ export function PricingTable() {
           )
         })}
       </div>
-      <p className="mt-4 text-center text-xs text-suave">Preços em reais. No plano anual, 15% de desconto em qualquer plano. Todos começam com 7 dias grátis.</p>
+      <p className="mt-4 text-center text-xs text-suave">Preços em reais. No plano anual, 5% de desconto em qualquer plano. Todos começam com 7 dias grátis.</p>
     </div>
   )
 }

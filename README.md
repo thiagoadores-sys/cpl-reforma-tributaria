@@ -10,7 +10,7 @@ Atende **empresas/MEIs/PMEs** (venda direta) e **escritórios contábeis** (mult
 ## Premissas assumidas
 
 1. **Marca:** o nome "TaxIntel" do briefing foi substituído pela marca **CPL Soluções Empresariais**. A paleta preto/laranja deu lugar às cores do logo: navy `#0B2545`, turquesa `#2DD4BF`, cinza-azulado `#9FB3C8` e branco, mantendo o modo escuro.
-2. **Preços** (definidos pela CPL, por mês no ciclo mensal): Básico R$ 79,90, Intermediária R$ 210,00 e PRO R$ 570,00. O plano anual tem 15% de desconto em todos os planos (`lib/plans.ts`).
+2. **Preços** (definidos pela CPL, por mês no ciclo mensal): Básico R$ 79,90, Intermediária R$ 210,00 e PRO R$ 570,00. O plano anual tem 5% de desconto em todos os planos (`lib/plans.ts`).
 3. **IBS de referência 16%**, para somar 26,5% com a CBS de 10,5%. Todas as alíquotas são editáveis na tela.
 4. **Regime atual:** ICMS, ISS, IPI e alíquota média do DAS são **médias estimadas por setor** (`SETORES` em `lib/taxEngine.ts`) e podem ser ajustadas na tela.
 5. **Escopo do cálculo:** só tributos sobre consumo. IRPJ, CSLL e encargos sobre folha ficam de fora.

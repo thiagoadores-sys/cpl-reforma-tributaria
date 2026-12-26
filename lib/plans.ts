@@ -8,7 +8,7 @@ export interface Plano {
   nome: string
   publico: string
   precoMensal: number // R$ por mês no ciclo mensal (definido pela CPL)
-  descontoAnual: number // fração (0.15 = 15%)
+  descontoAnual: number // fração (0.05 = 5%)
   destaque?: boolean
   recursos: string[]
 }
@@ -19,7 +19,7 @@ export const PLANOS: Record<PlanTier, Plano> = {
     nome: 'Básico',
     publico: 'MEI, autônomos e pequenos negócios',
     precoMensal: 79.9,
-    descontoAnual: 0.15,
+    descontoAnual: 0.05,
     recursos: [
       'Faturamento, setor, perfil B2B/B2C e regime atual',
       'Categoria da empresa e tendência de carga 2026–2033',
@@ -33,7 +33,7 @@ export const PLANOS: Record<PlanTier, Plano> = {
     nome: 'Intermediária',
     publico: 'PMEs, controllers e gestores financeiros',
     precoMensal: 210,
-    descontoAnual: 0.15,
+    descontoAnual: 0.05,
     destaque: true,
     recursos: [
       'Tudo do Básico',
@@ -49,7 +49,7 @@ export const PLANOS: Record<PlanTier, Plano> = {
     nome: 'PRO',
     publico: 'Escritórios contábeis, consultorias e grandes empresas',
     precoMensal: 570,
-    descontoAnual: 0.15,
+    descontoAnual: 0.05,
     recursos: [
       'Tudo da Intermediária',
       'Carteira multi-CNPJ com alertas e ficha de cada cliente',

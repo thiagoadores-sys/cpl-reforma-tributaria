@@ -176,7 +176,7 @@ export default function Home() {
 
       <section id="planos" className="container-cpl scroll-mt-20 py-16" aria-labelledby="titulo-planos">
         <h2 id="titulo-planos" className="titulo-secao text-center">Planos</h2>
-        <p className="mx-auto mb-8 mt-2 max-w-xl text-center text-suave">Mensal ou anual, com 15% de desconto no plano anual.</p>
+        <p className="mx-auto mb-8 mt-2 max-w-xl text-center text-suave">Mensal ou anual, com 5% de desconto no plano anual.</p>
         <PricingTable />
       </section>
 
