@@ -25,6 +25,7 @@ export const PLANOS: Record<PlanTier, Plano> = {
       'Categoria da empresa e tendência de carga 2026–2033',
       'Simulação "E se?" de alíquota',
       'Relatório executivo em PDF',
+      'Tira-dúvidas "Quanto vou receber?": lucros, pró-labore, CLT, PJ ou MEI',
     ],
   },
   intermediaria: {

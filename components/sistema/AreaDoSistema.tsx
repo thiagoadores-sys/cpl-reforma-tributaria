@@ -7,13 +7,14 @@ import { MenuConta } from '@/components/MenuConta'
 import { PLANOS, inicioDoAssinante } from '@/lib/plans'
 import { diasDeTeste, useApp } from '@/lib/store'
 
-type Icone = 'carteira' | 'importar' | 'simulador' | 'relatorio'
+type Icone = 'carteira' | 'importar' | 'simulador' | 'relatorio' | 'renda'
 
 const PATHS: Record<Icone, string> = {
   carteira: 'M3 7h18v12H3zM3 7l2-3h14l2 3M8 12h8',
   importar: 'M12 15V3M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4',
   simulador: 'M4 19V5M4 19h16M8 15l3-4 3 2 5-6',
   relatorio: 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6',
+  renda: 'M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6',
 }
 
 function Svg({ nome }: { nome: Icone }) {
@@ -37,6 +38,7 @@ function grupos(pro: boolean, importa: boolean): { titulo: string; itens: Item[]
     ...(importa ? [{ href: '/importar', rotulo: 'Importar arquivos', icone: 'importar' as const, ativo: (c: string) => c.startsWith('/importar') }] : []),
     { href: '/simulador', rotulo: 'Simulador', icone: 'simulador', ativo: (c) => c.startsWith('/simulador') },
     { href: '/relatorio', rotulo: 'Relatórios', icone: 'relatorio', ativo: (c) => c.startsWith('/relatorio') },
+    { href: '/quanto-vou-receber', rotulo: 'Quanto vou receber?', icone: 'renda', ativo: (c) => c.startsWith('/quanto-vou-receber') },
   ]
   // Perfil, login e senha, marca, assinatura, pagamento e Sair ficam só no menu do perfil (canto superior direito)
   return [{ titulo: 'Operação', itens: operacao }]
@@ -48,6 +50,7 @@ const TITULOS: [string, string][] = [
   ['/importar', 'Importar arquivos'],
   ['/simulador', 'Simulador'],
   ['/relatorio', 'Relatórios'],
+  ['/quanto-vou-receber', 'Quanto vou receber?'],
   ['/conta', 'Minha conta'],
 ]
 
